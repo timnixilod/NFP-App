@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NFP Meiringen Testapp</title>
+<meta name="claude:search" content="App zur Notfallplanung Naturgefahren für Feuerwehren mit vier Reitern oben: Phase, Karte, Massnahme und Einstellungen. Ein Datenpaket mit Interventionsplan, Auftragspunkten und PDF wird vom Gerät geladen und offline gespeichert; pro Bach löst man Phasen über die Kriterienbox des Ablaufschemas aus, die Karte zeigt dann nur deren Aufträge, und jede Auftragskarte öffnet sich direkt aus dem PDF. Ähnlich einer Einsatzkarte oder Feuerwehr-Lageübersicht für Handy und Tablet.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#e4002b">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="NFP">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mut:light-dark(#5c5c5c,#a8a8a8);--line:light-dark(#e2e2e2,#2b2b2b);--soft:light-dark(#f3f3f3,#1b1b1b);--red:#e4002b;--gelb:#f6d200;--orange:#f39200;--rot:#e30613}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;height:100vh;height:100dvh;overscroll-behavior:none}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:6px solid var(--red);border-bottom:1px solid var(--line)}
+header h1{margin:0;font-size:20px;line-height:1.05;font-weight:800;font-stretch:112%}
+header p{margin:2px 0 0;font-size:13px;color:var(--mut)}
+.btn{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--soft);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.on,.btn.go{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn:disabled{opacity:.5;cursor:default}
+</style>
+<header>
+  <div>
+    <h1 id="title">Notfallplanung</h1>
+  </div>
+</header>
+
+<style>
+.app{flex:1;display:flex;flex-direction:column;overflow:hidden}
+nav.rail{flex:none;display:flex;border-bottom:1px solid var(--line);background:var(--soft)}
+.tab{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:60px;border:0;border-right:1px solid var(--line);background:none;font-size:13px;font-weight:600;color:var(--mut);padding:6px 2px}
+.tab:last-child{border-right:0}
+.tab svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tab[aria-selected=true]{background:var(--bg);color:var(--ink);font-weight:800}
+.tab[aria-selected=true]::before{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--red)}
+.tab .pd{position:absolute;top:8px;left:calc(50% + 10px);width:12px;height:12px;border-radius:50%;border:1.5px solid rgba(0,0,0,.35)}
+.views{flex:1;position:relative;overflow:hidden}
+.view{position:absolute;inset:0;overflow-y:auto;padding:16px;overscroll-behavior:contain}
+.view[hidden]{display:none}
+#v-karte{padding:0;overflow:hidden}
+.wrap{max-width:760px}
+@media(max-width:520px){.tab{font-size:12px}.view{padding:12px}}
+</style>
+<div class="app">
+  <nav class="rail" role="tablist" aria-label="Bereiche">
+    <button class="tab" role="tab" id="t-phase" data-v="phase" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 21V4h11l-1.5 4L15 12H4"/></svg>Phase<i class="pd" id="phDot" hidden></i></button>
+    <button class="tab" role="tab" id="t-karte" data-v="karte" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>Karte</button>
+    <button class="tab" role="tab" id="t-mass" data-v="mass" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="2" y="17" width="12" height="4" rx="2"/><path d="M4 17v-4h6l2 4M10 13V9l5-4 5 4-2 3M18 12l-1 3h3l1-3"/><circle cx="5" cy="19" r=".6"/><circle cx="11" cy="19" r=".6"/></svg>Massnahme</button>
+    <button class="tab" role="tab" id="t-ein" data-v="ein" aria-selected="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Einstellungen</button>
+  </nav>
+  <div class="views">
+    <section class="view" id="v-phase" role="tabpanel" aria-labelledby="t-phase" hidden></section>
+    <section class="view" id="v-karte" role="tabpanel" aria-labelledby="t-karte" hidden><div id="map"></div><div id="hint"></div><div id="lage" aria-label="Phasen pro Bach"></div><div id="noData" class="empty" hidden></div></section>
+    <section class="view" id="v-mass" role="tabpanel" aria-labelledby="t-mass" hidden></section>
+    <section class="view" id="v-ein" role="tabpanel" aria-labelledby="t-ein"><p class="sub">App wird gestartet …</p></section>
+  </div>
+</div>
+
+<style>
+#map{position:absolute;inset:0;background:#f4f4f2}
+.leaflet-container{font:inherit}
+.pt{min-width:34px;height:34px;padding:0 5px;border-radius:17px;display:grid;place-items:center;font:800 13px/1 Archivo,sans-serif;color:#111;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45);background:#bbb;white-space:nowrap}
+.pt.Rot{color:#fff}
+.pt.done{box-shadow:0 0 0 4px #1a7f37,0 1px 4px rgba(0,0,0,.45)}
+#hint{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:900;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 12px;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.18);max-width:calc(100% - 100px);text-align:center}
+#hint:empty{display:none}
+#lage:empty{display:none}
+#lage{position:absolute;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:900;display:flex;gap:6px;overflow-x:auto;padding:0 10px 2px;scrollbar-width:none}
+#lage .chip{flex:none;min-height:40px;font-size:14px;padding:0 12px;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.empty{position:absolute;inset:0;z-index:950;background:var(--bg);padding:24px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.chip{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:600}
+.chip.cur{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.dot{width:14px;height:14px;border-radius:50%;border:1.5px solid rgba(0,0,0,.35);flex:none}
+h2.vt{margin:0 0 4px;font-size:26px;line-height:1.05;font-weight:800;font-stretch:112%}
+.sub{margin:0 0 14px;color:var(--mut);font-size:14px}
+.ph{margin-bottom:22px}
+.crit{position:relative;display:block;width:100%;text-align:left;padding:12px 34px 12px 44px;border:5px solid var(--c);border-radius:12px;background:var(--bg);clip-path:polygon(0 0,calc(100% - 22px) 0,100% 50%,calc(100% - 22px) 100%,0 100%);min-height:64px}
+.crit ul{margin:0;padding-left:18px;font-size:15px}
+.crit .box{position:absolute;left:10px;top:12px;width:24px;height:24px;border:2.5px solid var(--ink);border-radius:5px;background:var(--bg);display:grid;place-items:center;font-weight:800;font-size:16px;line-height:1}
+.crit .lab{display:block;font-size:13px;font-weight:700;margin-bottom:4px}
+.crit[aria-pressed=true]{background:var(--c)}
+.crit[aria-pressed=true],.crit[aria-pressed=true] *{color:#111}
+.crit.Rot[aria-pressed=true],.crit.Rot[aria-pressed=true] *{color:#fff}
+.crit[aria-pressed=true] .box{background:#fff;border-color:#111;color:#111}
+.confirm{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0 0;padding:10px;border-radius:10px;background:var(--soft);font-size:15px}
+.confirm b{flex-basis:100%}
+.tasks{margin:10px 0 0;border:2px solid var(--c);border-radius:8px;overflow:hidden}
+.prio{padding:6px 10px 2px;font-size:12px;font-weight:700;color:var(--mut);background:var(--soft)}
+.task{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:8px 10px;min-height:48px}
+.task:last-child{border-bottom:0}
+.task .nr{font-weight:800;min-width:42px;color:var(--mut)}
+.task .t{flex:1;font-weight:600;font-size:15px}
+.task .n{font-size:13px;color:var(--mut);white-space:nowrap}
+.task.done .t{text-decoration:line-through;color:var(--mut)}
+.none{padding:10px;font-size:14px;color:var(--mut)}
+.hints{margin:10px 0 0}
+.hints h3{margin:0 0 4px;font-size:12px;color:var(--mut);font-weight:700}
+.hints label{display:flex;gap:10px;align-items:center;min-height:40px;font-size:15px;font-weight:600}
+.hints input{width:22px;height:22px;accent-color:var(--ink);flex:none}
+.ph.off .hints{opacity:.55}
+.note{font-size:13px;color:var(--mut);margin:8px 0 0}
+.grp{margin:18px 0 6px;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:800}
+.grp .bar{width:16px;height:16px;border-radius:4px}
+.top{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+.big{min-width:58px;height:58px;border-radius:29px;font-size:17px;flex:none}
+.top h2{margin:0;font-size:21px;line-height:1.15;font-weight:800}
+.meta{font-size:14px;color:var(--mut)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.pdfbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 8px;font-size:14px;color:var(--mut)}
+.pdfbar .grow{flex:1}
+#pages{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:#888}
+#pages canvas{display:block;margin:0 auto 6px;background:#fff}
+#pages p{color:#fff;padding:16px;margin:0}
+.set{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+.set h3{margin:0 0 8px;font-size:17px}
+.kv{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr);gap:4px 12px;font-size:15px;margin-bottom:10px}
+.kv dt{color:var(--mut)}.kv dd{margin:0;font-weight:600}
+.file input{position:absolute;width:1px;height:1px;opacity:0}
+.prog{height:10px;border-radius:5px;background:var(--soft);overflow:hidden;margin:10px 0 4px}
+.prog i{display:block;height:100%;background:var(--red);width:0}
+.err{color:var(--red);font-weight:600;font-size:15px;margin:8px 0 0}
+.ok{color:#1a7f37;font-weight:600;font-size:15px;margin:8px 0 0}
+.sw{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;font-weight:600}
+.sw input{width:24px;height:24px;accent-color:var(--ink);flex:none}
+</style>
+
+<style>
+.modal{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:20px}
+.modal[hidden]{display:none}
+.modal .box{background:var(--bg);border-radius:14px;padding:20px;max-width:360px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.modal p{margin:0 0 16px;font-size:18px;font-weight:700;line-height:1.3}
+.modal .acts{margin:0;justify-content:flex-end}
+.stick{position:sticky;top:-16px;z-index:5;background:var(--bg);margin:-16px -16px 14px;padding:12px 16px 4px;border-bottom:1px solid var(--line)}
+@media(max-width:520px){.stick{top:-12px;margin:-12px -12px 14px;padding:10px 12px 2px}}
+.stick .chips{margin-bottom:8px}
+.dh{position:sticky;top:-16px;z-index:5;background:var(--bg);display:flex;align-items:center;gap:12px;margin:-16px -16px 12px;padding:10px 16px;border-bottom:3px solid var(--c);box-shadow:0 2px 6px rgba(0,0,0,.06)}
+@media(max-width:520px){.dh{top:-12px;margin:-12px -12px 12px;padding:10px 12px}}
+.dh .bk{width:44px;height:44px;border:0;background:none;font-size:24px;flex:none;margin-left:-8px}
+.dh h2{margin:0;font-size:19px;line-height:1.15;font-weight:800}
+.dh p{margin:2px 0 0;font-size:13px;color:var(--mut)}
+.blk{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.blk h3{margin:0 0 6px;font-size:13px;font-weight:700;color:var(--mut)}
+.blk p{margin:0}
+.zus{display:flex;gap:8px;flex-wrap:wrap}
+.zus button{text-align:left;min-height:44px;padding:4px 14px 4px 6px;border-radius:24px;border:1px solid var(--line);background:var(--bg);display:inline-flex;align-items:center;gap:8px;font-weight:600}
+.zus .pt{min-width:32px;height:32px;font-size:12px;border-width:1.5px}
+.res{display:flex;flex-wrap:wrap;gap:6px 18px;padding:10px 14px;margin-bottom:12px;border-radius:12px;background:var(--soft);font-size:15px;font-weight:600}
+.res b{font-size:12px;color:var(--mut);font-weight:700;margin-right:6px}
+.res .m{flex-basis:100%}
+.chk label{display:flex;gap:12px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line);font-size:16px}
+.chk label:first-of-type{border-top:0}
+.chk input{width:24px;height:24px;margin:0;accent-color:var(--ink);flex:none}
+.chk label:has(input:checked) span{text-decoration:line-through;color:var(--mut)}
+.chk .k{font-weight:800;margin-right:4px}
+.planb{display:block;width:100%;border:0;padding:0;background:#eee;border-radius:8px;overflow:hidden}
+.planb img{display:block;width:100%;height:auto}
+.vend{display:grid;gap:8px}.vend b{display:block;font-size:13px;color:var(--mut);font-weight:700}
+.sich{border:2px solid var(--rot);background:light-dark(#fff1f2,#2a0c10)}
+.sich h3{color:var(--rot)}.sich ul{margin:0;padding-left:18px;font-weight:600}
+.gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;scrollbar-width:none}
+.gal figure{flex:0 0 100%;scroll-snap-align:start;margin:0}
+.gal img{display:block;width:100%;height:auto;border-radius:8px;background:#ddd}
+.gal figcaption{font-size:15px;padding:8px 2px 0}
+.galnav{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
+.galnav button{width:44px;height:44px;border-radius:22px;border:1px solid var(--line);background:var(--soft);font-size:20px}
+.galnav span{font-size:14px;color:var(--mut)}
+#big{position:fixed;inset:0;z-index:2100;background:#111}
+#big[hidden]{display:none}
+#bigStage{position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:grab}
+#bigImg{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;will-change:transform}
+.vbar{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:10px;background:linear-gradient(rgba(0,0,0,.75),rgba(0,0,0,0))}
+.vbar button{min-width:48px;height:48px;border-radius:24px;border:0;background:#fff;color:#111;font-size:22px;font-weight:700;padding:0 14px}
+.vbar span{color:#fff;font-weight:700;min-width:64px;text-align:center;white-space:nowrap}
+.vbar .grow{flex:1}
+#vCap{position:absolute;left:0;right:0;bottom:0;margin:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));color:#fff;font-size:15px;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.8))}
+#vCap:empty{display:none}
+.gal img,#pages canvas{cursor:zoom-in}
+.kontakt a{color:inherit;font-weight:700}
+</style>
+<div class="modal" id="modal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="mText"><p id="mText"></p><div class="acts"><button class="btn" id="mNo">Abbrechen</button><button class="btn go" id="mYes">OK</button></div></div></div>
+<div id="big" hidden role="dialog" aria-label="Bild gross"><div id="bigStage"><img id="bigImg" alt=""></div>
+<div class="vbar"><button id="vOut" aria-label="Verkleinern">−</button><span id="vPct">100 %</span><button id="vIn" aria-label="Vergrössern">+</button><button id="vFit">Einpassen</button><i class="grow"></i><button id="bigX" aria-label="Schliessen">×</button></div><p id="vCap"></p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const LIB={zip:'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',
+  pdf:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+  pdfw:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'};
+const PH=['Gelb','Orange','Rot'];
+const COL={Gelb:'var(--gelb)',Orange:'var(--orange)',Rot:'var(--rot)'};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const base=n=>String(n).replace(/[a-z]+$/,'');
+const datum=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s||'');return m?`${m[3]}.${m[2]}.${m[1]}`:(s||'')};
+const loaded={};
+const loadScript=src=>loaded[src]||(loaded[src]=new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>{delete loaded[src];rej(new Error('Bibliothek nicht ladbar'))};document.head.appendChild(s)}));
+
+// ---- Speicher auf dem Gerät (IndexedDB, sonst nur im Arbeitsspeicher) ----
+const mem=new Map();let dbp=null,useMem=false;
+function openDB(){return dbp||(dbp=new Promise((res,rej)=>{try{const r=indexedDB.open('nfp-app',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}}))}
+async function tx(mode,fn){
+  if(useMem)return fn(null);
+  try{const db=await openDB();return await new Promise((res,rej)=>{const t=db.transaction('f',mode),s=t.objectStore('f');const out=fn(s);t.oncomplete=()=>res(out&&'result' in out?out.result:undefined);t.onerror=t.onabort=()=>rej(t.error)})}
+  catch(e){useMem=true;return fn(null)}
+}
+const asBlob=(v,type)=>v==null?null:v instanceof Blob?v:new Blob([v],{type});
+const DB={
+  get:async k=>{const r=await tx('readonly',s=>s?s.get(k):null);return useMem?mem.get(k):r},
+  putMany:arr=>tx('readwrite',s=>{for(const[k,v]of arr)s?s.put(v,k):mem.set(k,v)}),
+  clear:()=>tx('readwrite',s=>{s?s.clear():mem.clear()}),
+  keys:async()=>{const r=await tx('readonly',s=>s?s.getAllKeys():null);return useMem?[...mem.keys()]:(r||[])}
+};
+
+// ---- Zustand ----
+const KEY='nfp-app-lage';
+let st={level:{},done:{},hint:{},chk:{},all:false};
+try{Object.assign(st,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+st.chk=st.chk||{};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+let D=null,map=null,fitted=false,bach=null,sel=null,hist=[],view='ein',doc=null,zoom=1,busy=null,msg=null,renderTok=0,showPdf=false,urls=[],gi=0,mFn=null;
+const KONTAKT={mail:'tim.steffen@be.ch',tel:'+41 31 635 27 65'};
+function confirmBox(text,yes,fn){$('mText').textContent=text;$('mYes').textContent=yes;mFn=fn;$('modal').hidden=false;$('mYes').focus()}
+const closeModal=()=>{$('modal').hidden=true;mFn=null};
+const lv=b=>st.level[b]||0;
+const anyLevel=()=>D&&D.schemas.some(s=>lv(s.name)>0);
+const phOn=(b,ph)=>st.all||!anyLevel()||lv(b)>=PH.indexOf(ph)+1;
+const shown=p=>st.all||!anyLevel()||p.mem.some(m=>lv(m.b)>=PH.indexOf(m.ph)+1);
+const karte=n=>D.karten[n]||D.karten[base(n)];
+
+// WGS84 → LV03 (Näherung swisstopo, ca. 1 m); LV95 und LV03 werden direkt übernommen
+function toLV03([x,y]){
+  if(x>2e6&&y>1e6)return[x-2e6,y-1e6];
+  if(x>4e5&&y>5e4)return[x,y];
+  const p=(y*3600-169028.66)/1e4,l=(x*3600-26782.5)/1e4;
+  return[600072.37+211455.93*l-10938.51*l*p-0.36*l*p*p-44.54*l**3,
+         200147.07+308807.95*p+3745.25*l*l+76.63*p*p-194.56*l*l*p+119.79*p**3];
+}
+// Nummernfeld: bevorzugt «Beschriftung» (wie auf dem Plan), dann «Auftrag_FW», «NUMMER» usw.
+const NRKEYS=['beschriftung','auftrag_fw','nummer','nr','auftrag','auftragsnr','auftrags_nr','massnahme','label','name'];
+function nrKey(props){const ks=Object.keys(props||{});for(const w of NRKEYS){const k=ks.find(k=>k.toLowerCase()===w);if(k)return k}return null}
+function pointsFrom(gj){
+  const fs=(gj&&gj.features||[]).filter(f=>f&&f.geometry&&f.geometry.type==='Point');
+  return fs.map(f=>{const pr=f.properties||{},k=nrKey(pr),v=k?pr[k]:null;
+    return{n:v==null?'':String(v).trim(),c:f.geometry.coordinates}}).filter(p=>p.n);
+}
+function build(meta){
+  const schemas=meta.schemas.map(s=>({name:s.name||s.bach,phasen:s.phasen}));
+  const pl=meta.plan;
+  const pts=pointsFrom(meta.points).map(({n,c})=>{
+    const [e,no]=toLV03(c);
+    const mem=[];let t='';
+    for(const s of schemas)for(const ph of Object.keys(s.phasen))for(const a of s.phasen[ph].auftraege)
+      if(a.nr===n||base(a.nr)===n||base(n)===a.nr){if(!mem.some(m=>m.b===s.name&&m.ph===ph))mem.push({b:s.name,ph});if(!t)t=a.text}
+    const k=meta.karten[n]||meta.karten[base(n)];
+    return{n,t,mem,ph:mem[0]?.ph||k?.phase||null,ll:L.CRS.Simple.pointToLatLng(L.point((e-pl.e0)/pl.res,(pl.n0-no)/pl.res),pl.zmax)};
+  });
+  pts.sort((a,b)=>a.n.localeCompare(b.n,'de',{numeric:true}));
+  return{check:meta.check,info:meta.info||{},plan:pl,schemas,karten:meta.karten,pts,ptsSrc:meta.ptsSrc,seitenzahl:meta.seitenzahl};
+}
+
+// ---- Import ----
+async function importZip(file){
+  busy={t:'Paket wird geöffnet …',p:0};msg=null;render();
+  await loadScript(LIB.zip);
+  const z=await JSZip.loadAsync(file);
+  const need=['info.json','plan.json','ablaufschema.json','seiten.json','NFP.pdf'];
+  const miss=need.filter(n=>!z.file(n));
+  if(miss.length)throw new Error('Im Paket fehlt: '+miss.join(', '));
+  const js=async n=>JSON.parse(await z.file(n).async('string'));
+  const seiten=await js('seiten.json');
+  const meta={info:await js('info.json'),plan:await js('plan.json'),schemas:await js('ablaufschema.json'),
+    karten:seiten.karten||{},seitenzahl:seiten.seitenzahl,points:z.file('massnahmen.json')?await js('massnahmen.json'):{features:[]},ptsSrc:'Datenpaket'};
+  const tiles=Object.keys(z.files).filter(n=>/^tiles\/\d+\/\d+\/\d+\.jpg$/.test(n));
+  if(!tiles.length)throw new Error('Im Paket fehlen die Kartenkacheln (tiles/…).');
+  await DB.clear();doc=null;
+  for(let i=0;i<tiles.length;i+=25){
+    const part=await Promise.all(tiles.slice(i,i+25).map(async n=>['t/'+n.slice(6,-4),await z.file(n).async('arraybuffer')]));
+    await DB.putMany(part);busy={t:`Plan wird gespeichert … ${Math.min(i+25,tiles.length)} / ${tiles.length}`,p:(i+25)/tiles.length*.8};drawEin();
+  }
+  const imgs=Object.keys(z.files).filter(n=>/^img\/[^/]+\.jpg$/.test(n));
+  for(let i=0;i<imgs.length;i+=25){
+    const part=await Promise.all(imgs.slice(i,i+25).map(async n=>['i/'+n.slice(4),await z.file(n).async('arraybuffer')]));
+    await DB.putMany(part);busy={t:`Bilder werden gespeichert … ${Math.min(i+25,imgs.length)} / ${imgs.length}`,p:.8+(i+25)/Math.max(imgs.length,1)*.1};drawEin();
+  }
+  busy={t:'PDF wird gespeichert …',p:.92};drawEin();
+  await DB.putMany([['pdf',await z.file('NFP.pdf').async('arraybuffer')]]);
+  busy={t:'Speicher wird geprüft …',p:.97};drawEin();
+  const keys=await DB.keys();
+  const nT=keys.filter(k=>k.startsWith('t/')).length,nI=keys.filter(k=>k.startsWith('i/')).length,hasPdf=keys.includes('pdf');
+  meta.check={tiles:[nT,tiles.length],imgs:[nI,imgs.length],pdf:hasPdf,at:Date.now()};
+  if(nT<tiles.length||nI<imgs.length||!hasPdf)throw new Error(`Nicht alles konnte gespeichert werden (Kacheln ${nT}/${tiles.length}, Bilder ${nI}/${imgs.length}, PDF ${hasPdf?'ok':'fehlt'}). Vermutlich ist der Speicher voll.`);
+  await DB.putMany([['meta',meta]]);
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+  setData(meta);
+  msg={ok:`Datenpaket geladen: ${D.schemas.length} Ablaufschemas, ${Object.keys(D.karten).length} Auftragskarten, ${D.pts.length} Punkte.`};
+}
+async function importPoints(file){
+  if(!D)throw new Error('Bitte zuerst ein Datenpaket (.zip) laden.');
+  let gj;try{gj=JSON.parse(await file.text())}catch(e){throw new Error('Die Datei ist kein gültiges GeoJSON.')}
+  const feats=(gj&&gj.features||[]).filter(f=>f&&f.geometry&&f.geometry.type==='Point');
+  if(!feats.length)throw new Error('In der Datei sind keine Punkte (Geometrie «Point») enthalten.');
+  const key=nrKey(feats[0].properties);
+  const pts=pointsFrom(gj);
+  if(!pts.length)throw new Error('Kein Nummernfeld gefunden. Vorhandene Felder: '+Object.keys(feats[0].properties||{}).join(', ')+'. Erwartet wird z. B. «Beschriftung», «Auftrag_FW» oder «NUMMER».');
+  const pk=Object.keys(feats[0].properties||{});
+  const kB=pk.find(k=>k.toLowerCase()==='beschriftung'),kA=pk.find(k=>k.toLowerCase()==='auftrag_fw');
+  const diff=kB&&kA?[...new Set(feats.filter(f=>String(f.properties[kB]??'').trim()!==String(f.properties[kA]??'').trim()).map(f=>`${f.properties[kB]} ≠ ${f.properties[kA]}`))]:[];
+  const meta=await DB.get('meta');meta.points=gj;meta.ptsSrc=file.name;
+  await DB.putMany([['meta',meta]]);setData(meta);
+  const ohne=D.pts.filter(p=>!p.mem.length).map(p=>p.n);
+  msg={ok:`${D.pts.length} Punkte aus ${file.name} geladen (Nummer aus Feld «${key}»).`
+    +(ohne.length?` Nicht im Ablaufschema: ${[...new Set(ohne)].slice(0,12).join(', ')}${ohne.length>12?' …':''}.`:'')
+    +(diff.length?` Achtung, Beschriftung und Auftrag_FW stimmen nicht überein: ${diff.slice(0,8).join(', ')}${diff.length>8?' …':''}.`:'')};
+}
+async function importFiles(list){
+  try{
+    for(const f of list){
+      const n=f.name.toLowerCase();
+      if(n.endsWith('.zip'))await importZip(f);
+      else if(n.endsWith('.geojson')||n.endsWith('.json'))await importPoints(f);
+      else throw new Error(`«${f.name}» wird nicht unterstützt. Erwartet: .zip oder .geojson`);
+    }
+  }catch(e){msg={err:e.message||String(e)}}
+  busy=null;render();
+}
+function setData(meta){
+  D=build(meta);
+  if(!D.schemas.some(s=>s.name===bach))bach=D.schemas[0]?.name||null;
+  if(map){map.remove();map=null;fitted=false}
+  $('title').textContent='Notfallplanung '+(D.info.gemeinde||'');
+}
+
+// ---- Ansichten ----
+const badge=(n,ph,cls='',done=false)=>`<div class="pt ${esc(ph||'')}${done?' done':''} ${cls}" style="${ph?`background:${COL[ph]}`:''}">${esc(n)}</div>`;
+const icon=p=>{const w=Math.max(34,14+p.n.length*9);return L.divIcon({className:'',iconSize:[w,34],iconAnchor:[w/2,17],html:badge(p.n,p.ph,'',st.done[p.n])})};
+const emptyHTML=`<div class="wrap"><h2 class="vt">Noch keine Daten</h2><p class="sub">Lade zuerst das Datenpaket der Notfallplanung.</p><button class="btn go" data-go="ein">Zu den Einstellungen</button></div>`;
+
+function show(v){
+  view=v;
+  for(const t of document.querySelectorAll('.tab'))t.setAttribute('aria-selected',t.dataset.v===v);
+  for(const s of document.querySelectorAll('.view'))s.hidden=s.id!=='v-'+v;
+  if(v==='karte')initMap();
+  render();
+}
+const Tiles=L.GridLayer.extend({
+  createTile(c,done){
+    const img=document.createElement('img');img.alt='';
+    DB.get(`t/${c.z}/${c.x}/${c.y}`).then(v=>{const b=asBlob(v,'image/jpeg');if(!b)throw new Error('fehlt');img.onload=()=>done(null,img);img.src=URL.createObjectURL(b)}).catch(e=>done(e,img));
+    return img;
+  }
+});
+function initMap(){
+  $('noData').hidden=!!D;$('noData').innerHTML=D?'':emptyHTML;
+  if(!D)return;
+  if(!map){
+    const pl=D.plan;
+    map=L.map('map',{crs:L.CRS.Simple,minZoom:0,maxZoom:pl.zmax+1,zoomSnap:.5,attributionControl:false});
+    const b=L.latLngBounds(L.CRS.Simple.pointToLatLng(L.point(0,pl.h),pl.zmax),L.CRS.Simple.pointToLatLng(L.point(pl.w,0),pl.zmax));
+    const tl=new Tiles({tileSize:pl.tile,bounds:b,noWrap:true,maxNativeZoom:pl.zmax,minZoom:0,maxZoom:pl.zmax+1}).addTo(map);
+    tl.on('tileunload',e=>{try{URL.revokeObjectURL(e.tile.src)}catch(x){}});
+    map.setMaxBounds(b.pad(.1));
+    for(const p of D.pts)p.m=L.marker(p.ll,{icon:icon(p),title:`${p.n} ${p.t}`,riseOnHover:true}).on('click',()=>openTask(p.n,p.mem[0]));
+    map._b=b;
+  }
+  setTimeout(()=>{map.invalidateSize();if(!fitted){map.fitBounds(D.pts.length?L.latLngBounds(D.pts.map(p=>p.ll)).pad(.2):map._b);fitted=true}},0);
+}
+function drawMarkers(){
+  if(!map||!D)return;
+  for(const p of D.pts){
+    const v=shown(p);
+    if(v&&!map.hasLayer(p.m))p.m.addTo(map);
+    if(!v&&map.hasLayer(p.m))p.m.remove();
+    p.m.setIcon(icon(p));
+  }
+  $('lage').innerHTML=D.schemas.filter(s=>lv(s.name)>0).map(s=>{const k=lv(s.name);return`<button class="chip" data-b="${esc(s.name)}" title="Phase für ${esc(s.name)} ändern"><i class="dot" style="background:${COL[PH[k-1]]}"></i>${esc(s.name)} · ${PH[k-1]}</button>`}).join('');
+  const n=D.pts.filter(shown).length;
+  $('hint').textContent=!D.pts.length?'Keine Auftragspunkte geladen':!anyLevel()?'Noch keine Phase ausgelöst · alle Punkte sichtbar'
+    :st.all?'Alle Punkte sichtbar':`${n} ${n===1?'Punkt':'Punkte'} der ausgelösten Phasen`;
+}
+function drawRail(){
+  const m=D?Math.max(0,...D.schemas.map(s=>lv(s.name))):0;
+  $('phDot').hidden=!m;if(m)$('phDot').style.background=COL[PH[m-1]];
+}
+function taskRows(list,b,ph){
+  let out='',pr;
+  for(const a of list){
+    if(a.prio&&a.prio!==pr){out+=`<div class="prio">${a.prio}. Priorität</div>`;pr=a.prio}
+    const d=st.done[a.nr];
+    out+=`<button class="task${d?' done':''}" data-n="${esc(a.nr)}" data-b="${esc(b)}" data-ph="${esc(ph)}"><span class="nr">${esc(a.nr)}</span><span class="t">${esc(a.text)}</span><span class="n">${d?'erledigt · ':''}${a.adf?esc(a.adf)+' AdF':''}</span></button>`;
+  }
+  return out||'<div class="none">Keine Aufträge in dieser Phase</div>';
+}
+function drawPhase(){
+  if(!D){$('v-phase').innerHTML=emptyHTML;return}
+  const s=D.schemas.find(x=>x.name===bach)||D.schemas[0];if(!s)return;
+  const l=lv(s.name);
+  $('v-phase').innerHTML=`<div class="wrap"><div class="stick"><h2 class="vt">Phase</h2><p class="sub" style="margin-bottom:8px">Ablaufschema Hochwasser · Bach wählen, Kriterienbox antippen</p>
+  <div class="chips">${D.schemas.map(x=>{const k=lv(x.name);return`<button class="chip${x.name===s.name?' cur':''}" data-b="${esc(x.name)}"><i class="dot" style="${k?`background:${COL[PH[k-1]]}`:''}"></i>${esc(x.name)}${k?' · '+PH[k-1]:''}</button>`}).join('')}</div></div>`+
+  PH.filter(ph=>s.phasen[ph]).map(ph=>{
+    const i=PH.indexOf(ph),d=s.phasen[ph],on=l>=i+1;
+    return`<section class="ph${on?'':' off'}" style="--c:${COL[ph]}">
+      <button class="crit ${ph}" data-i="${i}" aria-pressed="${on}"><span class="box">${on?'✓':''}</span>
+        <span class="lab">${on?'Phase '+ph+' ausgelöst':'Kriterien Phase '+ph}</span>
+        <ul>${d.krit.map(k=>`<li>${esc(k)}</li>`).join('')}</ul></button>
+      <div class="tasks">${taskRows(d.auftraege,s.name,ph)}</div>
+      ${d.hinw.length?`<div class="hints"><h3>Organisatorische Hinweise</h3>${d.hinw.map((h,j)=>{const k=`${s.name}|${ph}|${j}`;return`<label><input type="checkbox" data-h="${esc(k)}"${st.hint[k]?' checked':''}>${esc(h)}</label>`}).join('')}</div>`:''}
+    </section>`}).join('')+`</div>`;
+}
+function drawMass(){
+  if(!D){$('v-mass').innerHTML=emptyHTML;return}
+  if(sel){drawDetail();return}
+  let html='';
+  for(const s of D.schemas)for(const ph of PH){
+    const d=s.phasen[ph];if(!d||!d.auftraege.length||!phOn(s.name,ph))continue;
+    html+=`<div class="grp"><i class="bar" style="background:${COL[ph]}"></i>${esc(s.name)} · ${ph}</div><div class="tasks" style="--c:${COL[ph]}">${taskRows(d.auftraege,s.name,ph)}</div>`;
+  }
+  $('v-mass').innerHTML=`<div class="wrap"><h2 class="vt">Massnahme</h2><p class="sub">${anyLevel()&&!st.all?'Aufträge der ausgelösten Phasen':'Alle Aufträge'} · antippen öffnet den Auftrag</p>${html||'<p class="sub">Keine Aufträge.</p>'}</div>`;
+}
+// Auftrag im Ablaufschema suchen (für Titel, Phase, Bach)
+function findTask(n){
+  for(const s of D.schemas)for(const ph of PH){const d=s.phasen[ph];if(!d)continue;
+    const a=d.auftraege.find(x=>x.nr===n)||d.auftraege.find(x=>base(x.nr)===n);if(a)return{a,b:s.name,ph}}
+  return null;
+}
+const freeUrls=()=>{for(const u of urls)URL.revokeObjectURL(u);urls=[]};
+async function imgUrl(path){let b;try{b=asBlob(await DB.get('i/'+String(path).replace(/^img\//,'')),'image/jpeg')}catch(e){b=null}if(!b)return null;const u=URL.createObjectURL(b);urls.push(u);return u}
+function drawDetail(){
+  freeUrls();
+  const {n}=sel,k=karte(n),f=findTask(n);
+  const b=sel.b||f?.b,ph=sel.ph||f?.ph||k?.phase;
+  const a=(f&&f.b===b&&f.ph===ph?f.a:null)||f?.a;
+  const titel=a?a.text:(k?.ziel?'Auftrag '+n:'Auftrag '+n);
+  const ck=i=>st.chk[n+'|'+i];
+  // Unternummer (z. B. 100c): nur zugehörige Massnahme und Bilder
+  const sm=/^(.*\d)([a-z])$/.exec(n),L=sm&&sm[2],bn=sm&&sm[1];
+  const inR=(key,l)=>{const r=/^([a-z])(?:\s*-\s*([a-z]))?$/.exec(key||'');return !!r&&l>=r[1]&&l<=(r[2]||r[1])};
+  const capHit=c=>{for(const m of String(c).matchAll(/(\d{3})([a-z])(?:\s*-\s*([a-z]))?/g))if(m[1]===bn&&L>=m[2]&&L<=(m[3]||m[2]))return true;return false};
+  const massL=k?(sm?k.mass.filter(([key])=>!key||inR(key,L)):k.mass):[];
+  const bild=k&&k.bilder?(sm?k.bilder.filter(([,c])=>capHit(c)):k.bilder):[];
+  const range=k?(k.bis>k.seite?`Seiten ${k.seite}–${k.bis}`:`Seite ${k.seite}`):'';
+  const zus=(k?.zus||[]).filter(z=>z&&z!==n);
+  const res=k?[k.pers?`<span><b>Personal</b>${esc(k.pers)}</span>`:'',k.zeit?`<span><b>Zeit</b>${esc(k.zeit)}</span>`:'',k.mat?`<span class="m"><b>Material</b>${esc(k.mat)}</span>`:''].join(''):'';
+  $('v-mass').innerHTML=`<div class="wrap">
+  <div class="dh" style="--c:${ph?COL[ph]:'var(--line)'}"><button class="bk" id="back" aria-label="Zurück">←</button>${badge(n,ph,'big',st.done[n])}
+    <div><h2>${esc(titel)}</h2><p>${ph?'Phase '+esc(ph):''}${b?' · '+esc(b):''}</p></div></div>
+  ${zus.length?`<section class="blk"><h3>Zusätzliche Massnahmen</h3><div class="zus">${zus.map(z=>{const t=findTask(z);return`<button data-zus="${esc(z)}">${badge(z,t?.ph||karte(z)?.phase)}${esc(t?t.a.text:'Auftrag '+z)}</button>`}).join('')}</div></section>`:''}
+  ${k&&k.ziel?`<section class="blk"><h3>Ziel</h3><p>${esc(k.ziel)}</p></section>`:''}
+  ${res?`<div class="res">${res}</div>`:''}
+  ${massL.length?(sm?`<section class="blk"><h3>Massnahme</h3>${massL.map(([key,t])=>`<p style="margin:0 0 6px">${key?`<b>${esc(key)}.</b> `:''}${esc(t)}</p>`).join('')}</section>`
+    :`<section class="blk chk"><h3>Massnahmen</h3>${massL.map(([key,t],i)=>`<label><input type="checkbox" data-c="${i}"${ck(i)?' checked':''}><span>${key?`<span class="k">${esc(key)}.</span>`:''}${esc(t)}</span></label>`).join('')}</section>`):''}
+  ${k&&k.plan?`<section class="blk"><h3>Karte</h3><button class="planb" id="plan" aria-label="Situationsplan vergrössern"><img id="planImg" alt="Situationsplan Auftrag ${esc(n)}"></button><p class="note">Antippen zum Vergrössern und Zoomen</p></section>`:''}
+  ${k&&(k.verb||k.ende||k.tel)?`<section class="blk vend">${k.verb?`<div><b>Verbindung</b>${esc(k.verb)}</div>`:''}${k.tel?`<div><b>Telefonliste</b>${esc(k.tel)}</div>`:''}${k.ende?`<div><b>Ende Auftrag</b>${esc(k.ende)}</div>`:''}</section>`:''}
+  ${k&&k.sich&&k.sich.length?`<section class="blk sich"><h3>Sicherheit</h3><ul>${k.sich.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></section>`:''}
+  ${bild.length?`<section class="blk"><h3>${bild.length>1?'Bilder':'Bild'}</h3><div class="gal" id="gal">${bild.map(([p,c],i)=>`<figure><img data-img="${esc(p)}" alt="Bild ${i+1}"><figcaption>${esc(c)}</figcaption></figure>`).join('')}</div>
+    ${bild.length>1?`<div class="galnav"><button id="prev" aria-label="Vorheriges Bild">‹</button><span id="gc">1 / ${bild.length}</span><button id="next" aria-label="Nächstes Bild">›</button></div>`:''}</section>`:''}
+  <div class="acts"><button class="btn${st.done[n]?' on':''}" id="doneBtn" aria-pressed="${!!st.done[n]}">${st.done[n]?'✓ Erledigt':'Als erledigt markieren'}</button>
+    ${D.pts.some(x=>x.n===n||x.n===base(n)||base(x.n)===n)?`<button class="btn" id="zoom">Auf Karte zeigen</button>`:''}
+    ${k?`<button class="btn" id="pdfBtn" aria-expanded="${showPdf}">${showPdf?'Original-PDF schliessen':'Original-PDF öffnen'}</button>`:''}</div>
+  ${!k?'<p class="note">Keine Auftragskarte im PDF gefunden.</p>':''}
+  ${k&&showPdf?`<div class="pdfbar"><span class="grow">NFP.pdf ${range}</span><button class="btn" id="zOut" aria-label="Verkleinern">−</button><span>${Math.round(zoom*100)} %</span><button class="btn" id="zIn" aria-label="Vergrössern">+</button></div><div id="pages"><p>PDF wird geladen …</p></div>`:''}
+  </div>`;
+  gi=0;
+  const miss=im=>{const p=document.createElement('p');p.className='err';p.textContent='Bild nicht verfügbar – bitte Datenpaket neu laden.';im.replaceWith(p)};
+  if(k&&k.plan)imgUrl(k.plan).then(u=>{const im=$('planImg');if(!im)return;if(u){im.onerror=()=>miss(im);im.src=u}else miss(im)});
+  for(const im of $('v-mass').querySelectorAll('img[data-img]'))imgUrl(im.dataset.img).then(u=>{if(u){im.onerror=()=>miss(im);im.src=u}else miss(im)});
+  const g=$('gal');if(g)g.addEventListener('scroll',()=>{gi=Math.round(g.scrollLeft/g.clientWidth);const c=$('gc');if(c)c.textContent=`${gi+1} / ${bild.length}`},{passive:true});
+  if(k&&showPdf)renderPages(k);
+}
+async function getDoc(){
+  if(doc)return doc;
+  await loadScript(LIB.pdf);await loadScript(LIB.pdfw);
+  pdfjsLib.GlobalWorkerOptions.workerSrc=LIB.pdfw;
+  let v;try{v=await DB.get('pdf')}catch(e){v=null}
+  if(!v)throw new Error('PDF nicht gefunden – bitte Datenpaket neu laden.');
+  let buf;try{buf=v instanceof Blob?await v.arrayBuffer():v}catch(e){throw new Error('PDF kann auf diesem Gerät nicht gelesen werden – bitte Datenpaket neu laden.')}
+  doc=await pdfjsLib.getDocument({data:new Uint8Array(buf)}).promise;
+  return doc;
+}
+async function renderPages(k){
+  const tok=++renderTok,box=$('pages');
+  try{
+    const d=await getDoc();if(tok!==renderTok)return;
+    const w=Math.max(280,box.clientWidth-2)*zoom,dpr=Math.min(window.devicePixelRatio||1,2);
+    const frag=[];
+    for(let i=k.seite;i<=Math.min(k.bis,d.numPages);i++){
+      const pg=await d.getPage(i);if(tok!==renderTok)return;
+      const v1=pg.getViewport({scale:1}),sc=w/v1.width,vp=pg.getViewport({scale:sc*dpr});
+      const cv=document.createElement('canvas');cv.width=Math.floor(vp.width);cv.height=Math.floor(vp.height);cv.style.width=Math.floor(w)+'px';
+      await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;if(tok!==renderTok)return;
+      frag.push(cv);
+    }
+    box.replaceChildren(...frag);
+  }catch(e){if(tok===renderTok)box.innerHTML=`<p>${esc(e.message||'PDF konnte nicht angezeigt werden.')}</p>`}
+}
+function drawEin(){
+  const i=D&&D.info;
+  $('v-ein').innerHTML=`<div class="wrap"><h2 class="vt">Einstellungen</h2><p class="sub">Daten, Anzeige und Kontakt</p>
+  <div class="set"><h3>Daten</h3>
+    ${D?`<dl class="kv"><dt>Gemeinde</dt><dd>${esc(i.gemeinde)}</dd><dt>Stand</dt><dd>${esc(datum(i.stand))}</dd><dt>Erstellt durch</dt><dd>${esc(i.erstellt)}</dd>
+      <dt>Ablaufschemas</dt><dd>${D.schemas.length} (${esc(D.schemas.map(s=>s.name).join(', '))})</dd><dt>Auftragskarten</dt><dd>${Object.keys(D.karten).length}</dd>
+      <dt>Punkte</dt><dd>${D.pts.length} · Quelle: ${esc(D.ptsSrc||'Datenpaket')}</dd>
+      <dt>Gespeichert</dt><dd>${D.check?`Kacheln ${D.check.tiles[0]}/${D.check.tiles[1]} · Bilder ${D.check.imgs[0]}/${D.check.imgs[1]} · PDF ${D.check.pdf?'✓':'fehlt'}`:'nicht geprüft – Datenpaket neu laden'}</dd>
+      <dt>Speicher</dt><dd id="quota">…</dd></dl>${i.hinweis?`<p class="note">${esc(i.hinweis)}</p>`:''}`
+      :`<p class="sub" style="margin:0 0 10px">Noch keine Daten auf diesem Gerät.</p>`}
+    <div class="acts">
+      <label class="btn go file">${D?'Neues Datenpaket laden':'Datenpaket laden'} (.zip)<input type="file" id="fZip" accept=".zip,application/zip,application/x-zip-compressed"${busy?' disabled':''}></label>
+      ${D?`<label class="btn file">Punkte ersetzen (.geojson)<input type="file" id="fGeo" accept=".geojson,.json,application/geo+json,application/json"${busy?' disabled':''}></label>`:''}
+    </div>
+    ${busy?`<div class="prog"><i style="width:${Math.round(busy.p*100)}%"></i></div><p class="note">${esc(busy.t)}</p>`:''}
+    ${msg&&msg.err?`<p class="err">${esc(msg.err)}</p>`:''}${msg&&msg.ok?`<p class="ok">${esc(msg.ok)}</p>`:''}
+    <p class="note">Die Daten bleiben auf diesem Gerät gespeichert und funktionieren danach ohne Netz.${useMem?' Achtung: Dieser Browser erlaubt keinen dauerhaften Speicher, die Daten gehen beim Schliessen verloren.':''}</p>
+    ${D?`<div class="acts"><button class="btn" id="del">Daten löschen</button></div>`:''}
+  </div>
+  <div class="set"><h3>Anzeige</h3>
+    <label class="sw">Alle Punkte auf der Karte zeigen<input type="checkbox" id="allSw"${st.all?' checked':''}></label>
+    <p class="note">Sonst zeigt die Karte nur die Punkte der ausgelösten Phasen.</p></div>
+  <div class="set"><h3>Lage zurücksetzen</h3>
+    <p class="note" style="margin:0 0 10px">Nimmt alle Phasen zurück und löscht alle Haken. Gilt nur für dieses Gerät.</p>
+    <button class="btn" id="reset">Lage zurücksetzen</button></div>
+  <div class="set kontakt"><h3>Kontakt</h3>
+    <dl class="kv"><dt>E-Mail</dt><dd><a href="mailto:${KONTAKT.mail}">${KONTAKT.mail}</a></dd><dt>Telefon</dt><dd><a href="tel:${KONTAKT.tel.replace(/\s/g,'')}">${KONTAKT.tel}</a></dd></dl></div></div>`;
+}
+function showQuota(){const q=$('quota');if(!q)return;try{navigator.storage.estimate().then(e=>{q.textContent=`${Math.round(e.usage/1e6)} MB belegt von ${Math.round(e.quota/1e6)} MB`}).catch(()=>{q.textContent='unbekannt'})}catch(e){q.textContent='unbekannt'}}
+function render(){
+  drawRail();drawMarkers();
+  if(view==='phase')drawPhase();
+  if(view==='mass')drawMass();
+  if(view==='ein'){drawEin();showQuota()}
+  if(view==='karte')initMap();
+}
+function openTask(n,m,push){if(push&&sel)hist.push(sel);else if(!push)hist=[];sel={n,b:m?m.b:null,ph:m?m.ph:null};showPdf=false;show('mass');$('v-mass').scrollTop=0}
+
+// ---- Bedienung ----
+document.querySelector('.rail').onclick=e=>{const t=e.target.closest('.tab');if(!t)return;if(t.dataset.v==='mass'){sel=null;hist=[]}show(t.dataset.v)};
+document.querySelector('.views').addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)show(g.dataset.go)});
+$('v-phase').onclick=e=>{
+  const t=e.target.closest('.task');if(t){openTask(t.dataset.n,{b:t.dataset.b,ph:t.dataset.ph});return}
+  const b=e.target.closest('[data-b]');if(b){bach=b.dataset.b;return render()}
+  const c=e.target.closest('.crit');
+  if(c){const i=+c.dataset.i,up=lv(bach)<i+1,b=bach;
+    confirmBox(up?`Phase ${PH[i]} für ${b} auslösen?`:`Phase ${PH[i]} für ${b} zurücknehmen?`,up?'Auslösen':'Zurücknehmen',()=>{st.level[b]=up?i+1:i;save();render()})}
+};
+$('v-phase').onchange=e=>{const k=e.target.dataset.h;if(k){e.target.checked?st.hint[k]=1:delete st.hint[k];save()}};
+$('lage').onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;bach=b.dataset.b;show('phase')};
+const goImg=i=>{const g=$('gal');if(!g)return;const n=g.children.length;gi=Math.max(0,Math.min(n-1,i));g.scrollTo({left:gi*g.clientWidth,behavior:'smooth'})};
+$('v-mass').onclick=e=>{
+  const t=e.target.closest('.task');if(t){openTask(t.dataset.n,{b:t.dataset.b,ph:t.dataset.ph});return}
+  const z=e.target.closest('[data-zus]');if(z){const f=findTask(z.dataset.zus);openTask(z.dataset.zus,f,true);return}
+  const id=e.target.closest('button')?.id;
+  if(id==='doneBtn'){const n=sel.n;st.done[n]?delete st.done[n]:st.done[n]=1;save();drawMarkers();const db=$('doneBtn');db.classList.toggle('on',!!st.done[n]);db.textContent=st.done[n]?'✓ Erledigt':'Als erledigt markieren';return}
+  if(id==='back'){if(hist.length){sel=hist.pop();showPdf=false;drawDetail()}else{sel=null;render()}return}
+  if(id==='prev')return goImg(gi-1);
+  if(id==='next')return goImg(gi+1);
+  if(id==='plan'){const im=$('planImg');if(im&&im.src)openViewer(im.src,'Situationsplan');return}
+  if(id==='pdfBtn'){showPdf=!showPdf;const y=$('v-mass').scrollTop;drawDetail();$('v-mass').scrollTop=y;return}
+  if(id==='zIn'||id==='zOut'){zoom=Math.min(3,Math.max(1,zoom+(id==='zIn'?.5:-.5)));const y=$('v-mass').scrollTop;drawDetail();$('v-mass').scrollTop=y;return}
+  if(id==='zoom'){const n=sel.n,p=D.pts.find(x=>x.n===n)||D.pts.find(x=>x.n===base(n)||base(x.n)===n);show('karte');setTimeout(()=>map.setView(p.ll,D.plan.zmax),60)}
+};
+$('v-mass').onchange=e=>{const c=e.target.dataset.c;if(c!=null&&sel){const k=sel.n+'|'+c;e.target.checked?st.chk[k]=1:delete st.chk[k];save()}};
+// ---- Bildbetrachter mit Zoom (Fingerzoom, Ziehen, Doppeltipp, Mausrad, Knöpfe) ----
+const V={s:1,x:0,y:0,fit:1,max:10},ptr=new Map();let pinch=null,lastTap=0,vUrl=null;
+const stage=$('bigStage'),vimg=$('bigImg');
+function vUpdate(){vimg.style.transform=`translate(${V.x}px,${V.y}px) scale(${V.s})`;$('vPct').textContent=Math.round(V.s/V.fit*100)+' %'}
+function vClamp(){const W=stage.clientWidth,H=stage.clientHeight,w=vimg.naturalWidth*V.s,h=vimg.naturalHeight*V.s;
+  V.x=w<=W?(W-w)/2:Math.min(0,Math.max(W-w,V.x));V.y=h<=H?(H-h)/2:Math.min(0,Math.max(H-h,V.y))}
+function vZoom(f,cx,cy){const ns=Math.min(V.fit*V.max,Math.max(V.fit,V.s*f));V.x=cx-(cx-V.x)*ns/V.s;V.y=cy-(cy-V.y)*ns/V.s;V.s=ns;vClamp();vUpdate()}
+function vFit(){const W=stage.clientWidth,H=stage.clientHeight;V.fit=Math.min(W/vimg.naturalWidth,H/vimg.naturalHeight);V.s=V.fit;vClamp();vUpdate()}
+function openViewer(src,cap,own){if(vUrl){URL.revokeObjectURL(vUrl);vUrl=null}if(own)vUrl=src;$('vCap').textContent=cap||'';$('big').hidden=false;vimg.onload=vFit;vimg.src=src;if(vimg.complete&&vimg.naturalWidth)vFit()}
+function closeViewer(){$('big').hidden=true;ptr.clear();pinch=null}
+const rel=e=>{const r=stage.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+stage.addEventListener('pointerdown',e=>{stage.setPointerCapture(e.pointerId);ptr.set(e.pointerId,rel(e));
+  if(ptr.size===2){const[a,b]=[...ptr.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),m:[(a[0]+b[0])/2,(a[1]+b[1])/2]}}
+  else if(ptr.size===1){const t=Date.now();if(t-lastTap<300){const[x,y]=rel(e);V.s>V.fit*1.05?vFit():vZoom(3,x,y);lastTap=0}else lastTap=t}});
+stage.addEventListener('pointermove',e=>{if(!ptr.has(e.pointerId))return;const prev=ptr.get(e.pointerId),cur=rel(e);ptr.set(e.pointerId,cur);
+  if(ptr.size>=2&&pinch){const[a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+    V.x+=m[0]-pinch.m[0];V.y+=m[1]-pinch.m[1];vZoom(d/pinch.d,m[0],m[1]);pinch={d,m}}
+  else if(ptr.size===1){V.x+=cur[0]-prev[0];V.y+=cur[1]-prev[1];vClamp();vUpdate()}});
+const pEnd=e=>{ptr.delete(e.pointerId);if(ptr.size<2)pinch=null};
+stage.addEventListener('pointerup',pEnd);stage.addEventListener('pointercancel',pEnd);
+stage.addEventListener('wheel',e=>{e.preventDefault();const[x,y]=rel(e);vZoom(e.deltaY<0?1.2:1/1.2,x,y)},{passive:false});
+document.addEventListener('gesturestart',e=>{if(!$('big').hidden)e.preventDefault()});
+$('vIn').onclick=()=>vZoom(1.5,stage.clientWidth/2,stage.clientHeight/2);
+$('vOut').onclick=()=>vZoom(1/1.5,stage.clientWidth/2,stage.clientHeight/2);
+$('vFit').onclick=vFit;
+$('bigX').onclick=closeViewer;
+addEventListener('resize',()=>{if(!$('big').hidden)vFit()});
+// Fotos und PDF-Seiten antippen öffnet den Betrachter
+$('v-mass').addEventListener('click',e=>{
+  const im=e.target.closest('.gal img');if(im&&im.src){openViewer(im.src,im.closest('figure')?.querySelector('figcaption')?.textContent);return}
+  const cv=e.target.closest('#pages canvas');if(cv)cv.toBlob(b=>{if(b)openViewer(URL.createObjectURL(b),'NFP.pdf',true)},'image/jpeg',.9);
+});
+$('mNo').onclick=closeModal;
+$('mYes').onclick=()=>{const f=mFn;closeModal();if(f)f()};
+$('modal').onclick=e=>{if(e.target.id==='modal')closeModal()};
+addEventListener('keydown',e=>{if(e.key==='Escape'){closeModal();closeViewer()}});
+$('v-ein').onclick=e=>{
+  const id=e.target.id;
+  if(id==='reset')confirmBox('Alle Phasen zurücknehmen und alle Haken löschen?','Zurücksetzen',()=>{st={level:{},done:{},hint:{},chk:{},all:st.all};save();render()});
+  if(id==='del')confirmBox('Alle Daten von diesem Gerät löschen?','Löschen',()=>{DB.clear().then(()=>{D=null;doc=null;freeUrls();if(map){map.remove();map=null;fitted=false}$('title').textContent='Notfallplanung';msg={ok:'Daten gelöscht.'};render()})});
+};
+$('v-ein').onchange=e=>{
+  if(e.target.id==='allSw'){st.all=e.target.checked;save();return render()}
+  if(e.target.type==='file'&&e.target.files.length){const fs=[...e.target.files];e.target.value='';importFiles(fs)}
+};
+let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(view==='mass'&&sel&&showPdf)renderPages(karte(sel.n))},300)});
+
+// ---- Start ----
+try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+DB.get('meta').then(meta=>{if(meta){setData(meta);show('phase')}else show('ein')}).catch(()=>show('ein'));
+}
+</script>
+</body>
+</html>
