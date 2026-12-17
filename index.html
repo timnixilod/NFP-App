@@ -266,7 +266,7 @@ const anyLevel=()=>D&&D.schemas.some(s=>act(s.name).length>0);
 const phOn=(b,ph)=>st.all||!anyLevel()||on(b,ph);
 const shown=p=>st.all||!anyLevel()||p.mem.some(m=>on(m.b,m.ph));
 const dots=b=>`<span class="dots">${act(b).map(ph=>`<i class="dot" style="background:${COL[ph]}"></i>`).join('')||'<i class="dot"></i>'}</span>`;
-const karte=n=>D.karten[n]||D.karten[base(n)];
+const karte=n=>(D.alias&&D.karten[D.alias[n]])||D.karten[n]||D.karten[base(n)];
 // Bildtexte wie «Nr.1: Eingesetzte Dammbalken …» gehören zu den Fotos, nicht zu «Ende Auftrag»
 const endeTxt=s=>String(s).replace(/\s*\bNr\.\s*\d+\s*:[\s\S]*$/,'').trim();
 
@@ -294,11 +294,11 @@ function build(meta){
     const mem=[];let t='';
     for(const s of schemas)for(const ph of Object.keys(s.phasen))for(const a of s.phasen[ph].auftraege)
       if(a.nr===n||base(a.nr)===n||base(n)===a.nr){if(!mem.some(m=>m.b===s.name&&m.ph===ph))mem.push({b:s.name,ph});if(!t)t=a.text}
-    const k=meta.karten[n]||meta.karten[base(n)];
+    const k=(meta.alias&&meta.karten[meta.alias[n]])||meta.karten[n]||meta.karten[base(n)];
     return{n,t,mem,ph:mem[0]?.ph||k?.phase||null,ll:L.CRS.Simple.pointToLatLng(L.point((e-pl.e0)/pl.res,(pl.n0-no)/pl.res),pl.zmax)};
   });
   pts.sort((a,b)=>a.n.localeCompare(b.n,'de',{numeric:true}));
-  return{hasPdf:meta.hasPdf!==false,check:meta.check,info:meta.info||{},plan:pl,schemas,karten:meta.karten,pts,ptsSrc:meta.ptsSrc,seitenzahl:meta.seitenzahl};
+  return{hasPdf:meta.hasPdf!==false,check:meta.check,info:meta.info||{},plan:pl,schemas,karten:meta.karten,alias:meta.alias||{},pts,ptsSrc:meta.ptsSrc,seitenzahl:meta.seitenzahl};
 }
 
 // ---- Import ----
@@ -312,7 +312,7 @@ async function importZip(file){
   const js=async n=>JSON.parse(await z.file(n).async('string'));
   const seiten=await js('seiten.json');
   const meta={info:await js('info.json'),plan:await js('plan.json'),schemas:await js('ablaufschema.json'),
-    karten:seiten.karten||{},seitenzahl:seiten.seitenzahl,points:z.file('massnahmen.json')?await js('massnahmen.json'):{features:[]},ptsSrc:'Datenpaket'};
+    karten:seiten.karten||{},alias:seiten.alias||{},seitenzahl:seiten.seitenzahl,points:z.file('massnahmen.json')?await js('massnahmen.json'):{features:[]},ptsSrc:'Datenpaket'};
   const tiles=Object.keys(z.files).filter(n=>/^tiles\/\d+\/\d+\/\d+\.jpg$/.test(n));
   if(!tiles.length)throw new Error('Im Paket fehlen die Kartenkacheln (tiles/…).');
   await DB.clear();doc=null;
@@ -487,7 +487,10 @@ function drawDetail(){
   // Unternummer (z. B. 100c): nur zugehörige Massnahme und Bilder
   const sm=/^(.*\d)([a-z])$/.exec(n),L=sm&&sm[2],bn=sm&&sm[1];
   const inR=(key,l)=>{const r=/^([a-z])(?:\s*-\s*([a-z]))?$/.exec(key||'');return !!r&&l>=r[1]&&l<=(r[2]||r[1])};
-  const capHit=c=>{for(const m of String(c).matchAll(/(\d{3})([a-z])(?:\s*-\s*([a-z]))?/g))if(m[1]===bn&&L>=m[2]&&L<=(m[3]||m[2]))return true;return false};
+  const capHit=c=>{let num=false;for(const m of String(c).matchAll(/(\d{3})([a-z])(?:\s*-\s*([a-z]))?/g)){num=true;if(m[1]===bn&&L>=m[2]&&L<=(m[3]||m[2]))return true}
+    // Bildtext nur mit Buchstabe, z. B. «Beobachtungspunkt c: Rütigraben»
+    if(!num){const m=/^(?:Beobachtungspunkt|Massnahmen?)\s+([a-z])(?:\s*-\s*([a-z]))?\s*[:,]/.exec(String(c).trim());if(m&&L>=m[1]&&L<=(m[2]||m[1]))return true}
+    return false};
   const massL=k?(sm?k.mass.filter(([key])=>!key||inR(key,L)):k.mass):[];
   const bild=k&&k.bilder?(sm?k.bilder.filter(([,c])=>capHit(c)):k.bilder):[];
   const range=k?(k.bis>k.seite?`Seiten ${k.seite}–${k.bis}`:`Seite ${k.seite}`):'';

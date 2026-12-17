@@ -479,7 +479,17 @@ async function check(){
     const disp={};for(const w of words)if(w.bach)disp[normKey(w.bach)]=disp[normKey(w.bach)]||w.bach;
     for(const s of schemas)s.name=disp[normKey(s.bach)]||titleCase(s.bach);
     const allTasks=new Map();for(const s of schemas)for(const ph of PH)for(const a of(s.phasen[ph]?.auftraege||[]))if(!allTasks.has(a.nr))allTasks.set(a.nr,{b:s.name,ph});
-    const card=n=>cards[n]||cards[base(n)];
+    // Unteraufträge: ein Auftrag kann auf mehrere Word-Dateien verteilt sein (102a mit a–f, 102b mit g–m)
+    const lettersOf=w=>{const o=new Set();const add=(a,b)=>{for(let c=a.charCodeAt(0);c<=(b||a).charCodeAt(0);c++)o.add(String.fromCharCode(c))};
+      for(const [k] of w.sec.mass){const m=/^([a-z])(?:\s*-\s*([a-z]))?$/.exec(k||'');if(m)add(m[1],m[2])}
+      for(const c of w.caps){const m=/^(?:Beobachtungspunkt|Massnahmen?)\s+(?:\d{3})?([a-z])(?:\s*-\s*([a-z]))?\s*[:,]/.exec(c);if(m)add(m[1],m[2])}
+      return o};
+    const lets={};for(const w of words)lets[w.nr]=lettersOf(w);
+    const alias={};
+    const card=n=>{const m=/^(.*\d)([a-z])$/.exec(n);
+      if(m){const cand=words.filter(w=>base(w.nr)===m[1]&&lets[w.nr].has(m[2]));if(cand.length===1){const c=cand[0].nr;if(c!==n)alias[n]=c;return cand[0]}}
+      return cards[n]||cards[base(n)]};
+    for(const n of allTasks.keys())card(n);
     // PDF
     let pdf=null,pdfMap={},pdfMut={};
     if(files.pdf){$('report').innerHTML='<p class="note" style="margin:0">NFP.pdf wird gelesen …</p>';await sleep();
@@ -505,7 +515,10 @@ async function check(){
     const noCard=[...allTasks.keys()].filter(n=>!card(n));
     rows.push(noCard.length?{k:'warn',h:`<b>${noCard.length} Aufträge ohne Word-Auftragskarte</b> – die App zeigt dort nur den Titel.`,list:noCard}:{k:'ok',h:`Jeder Auftrag hat eine Auftragskarte (${words.length} Word-Dateien).`});
     const usedZus=new Set(words.flatMap(w=>w.sec.zus));
-    const unused=words.filter(w=>![...allTasks.keys()].some(n=>n===w.nr||base(n)===w.nr)&&!usedZus.has(w.nr)).map(w=>`${w.nr} (${w.file.name})`);
+    const usedCards=new Set([...allTasks.keys()].map(n=>card(n)?.nr).filter(Boolean));
+    const unused=words.filter(w=>!usedCards.has(w.nr)&&!usedZus.has(w.nr)).map(w=>`${w.nr} (${w.file.name})`);
+    const split=Object.entries(alias).filter(([n,c])=>n!==c&&/[a-z]$/.test(c));
+    if(split.length)rows.push({k:'ok',h:`${split.length} Unteraufträge über den Buchstaben ihrer Word-Datei zugeordnet (z. B. ${esc(split.slice(0,3).map(([n,c])=>n+' → Karte '+c).join(', '))}).`,list:split.map(([n,c])=>`${n} → Auftragskarte ${c}`)});
     if(unused.length)rows.push({k:'warn',h:`<b>${unused.length} Auftragskarten</b> kommen in keinem Ablaufschema vor.`,list:unused});
     if(dups.length)rows.push({k:'warn',h:'<b>Doppelte Auftragsnummern</b> in Word-Dateien – die zuletzt gelesene gilt.',list:dups});
     const muts=words.map(w=>w.mut).filter(Boolean).sort();const stand=muts.length?muts[muts.length-1]:null;
@@ -541,7 +554,7 @@ async function check(){
     const er=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];if(!$('erst').value&&er)$('erst').value=er[0];
     $('stand').textContent=stand?fmtD(stand)+' (aus den Word-Fusszeilen)':'kein Mutationsdatum gefunden';
     const nTasks=allTasks.size;
-    R={schemas,cards,words,pdf,pdfMap,geo,tif,stand,err:rows.some(r=>r.k==='err')};
+    R={schemas,cards,words,alias,pdf,pdfMap,geo,tif,stand,err:rows.some(r=>r.k==='err')};
     const order={err:0,warn:1,ok:2};rows.sort((a,b)=>order[a.k]-order[b.k]);
     $('report').innerHTML=`<div class="stats"><div><b>${schemas.length}</b><span>Ablaufschemas</span></div><div><b>${nTasks}</b><span>Aufträge</span></div><div><b>${words.length}</b><span>Auftragskarten</span></div><div><b>${geo?geo.pts.length:0}</b><span>Punkte</span></div><div><b>${fmtD(stand)}</b><span>Stand</span></div></div>`+rep(rows)+
       `<p class="note">${R.err?'<b>Rote Zeilen müssen behoben werden, bevor das Paket erstellt werden kann.</b> ':''}Gelbe Zeilen sind Hinweise. Geprüft in ${((Date.now()-t0)/1000).toFixed(1)} s.</p>`;
@@ -632,7 +645,7 @@ async function build(){
     zip.file('plan.json',JSON.stringify({w:W,h:H,e0:tif.e0,n0:tif.n0,res:tif.res,tile:T,zmax}));
     zip.file('massnahmen.json',JSON.stringify(R.geo.gj));
     zip.file('ablaufschema.json',JSON.stringify(R.schemas.map(s=>({bach:s.bach,name:s.name,phasen:s.phasen}))));
-    zip.file('seiten.json',JSON.stringify({seitenzahl:R.pdf?R.pdf.n:0,karten}));
+    zip.file('seiten.json',JSON.stringify({seitenzahl:R.pdf?R.pdf.n:0,karten,alias:R.alias}));
     if(files.pdf)zip.file('NFP.pdf',files.pdf);
     const blob=await zip.generateAsync({type:'blob',compression:'STORE'},m=>prog(.94+.06*m.percent/100,'ZIP wird geschrieben … '+Math.round(m.percent)+' %'));
     const g=info.gemeinde.split(/[\/,]/)[0].trim().replace(/[^\p{L}\p{N}]+/gu,'_');
