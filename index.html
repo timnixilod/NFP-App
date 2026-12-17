@@ -169,6 +169,19 @@ h2.vt{margin:0 0 4px;font-size:26px;line-height:1.05;font-weight:800;font-stretc
 .chk input{width:24px;height:24px;margin:0;accent-color:var(--ink);flex:none}
 .chk label:has(input:checked) span{text-decoration:line-through;color:var(--mut)}
 .chk .k{font-weight:800;margin-right:4px}
+.info{border:2px solid var(--c)}
+.info .ihd{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.info .ihd h3{margin:0}
+.info .cnt{font-size:13px;font-weight:700;color:var(--mut)}
+.info .cnt.all{color:#1a7f37}
+.rcp{border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:10px}
+.rcp label{display:flex;align-items:center;gap:12px;padding:10px 12px;min-height:44px;background:color-mix(in srgb,var(--orange) 14%,var(--bg))}
+.rcp.on label{background:color-mix(in srgb,#1a7f37 14%,var(--bg))}
+.rcp input{width:24px;height:24px;margin:0;accent-color:#1a7f37;flex:none}
+.rcp .nm{flex:1;font-size:16px;font-weight:800}
+.rcp .st{font-size:13px;font-weight:700;color:#1a7f37}
+.rcp .tx{padding:10px 12px 12px;font-size:15px;line-height:1.45}
+.rcp .tx p{margin:0 0 6px}.rcp .tx p:last-child{margin:0}
 .planb{display:block;width:100%;border:0;padding:0;background:#eee;border-radius:8px;overflow:hidden}
 .planb img{display:block;width:100%;height:auto}
 .vend{display:grid;gap:8px}.vend b{display:block;font-size:13px;color:var(--mut);font-weight:700}
@@ -470,6 +483,14 @@ function drawMass(){
   else v.scrollTop=keep!=null?keep:massPos.list;
 }
 // Auftrag im Ablaufschema suchen (für Titel, Phase, Bach)
+// Rückseite von Kommandoaufträgen: Information an Betriebe / Personen
+function infoBlock(k,n,f){
+  const L=k&&Array.isArray(k.info)?k.info:[];if(!L.length)return '';
+  const ok=i=>!!st.chk[n+'|i'+i],x=L.filter((r,i)=>ok(i)).length,ph=f?.ph||k.phase;
+  const txt=t=>String(t||'').split('\n').filter(l=>l.trim()).map(l=>/^[^.!?]{1,45}:$/.test(l.trim())?`<p><b>${esc(l)}</b></p>`:`<p>${esc(l)}</p>`).join('');
+  return`<section class="blk info" style="--c:${COL[ph]||'var(--orange)'}"><div class="ihd"><h3>Information an Betriebe / Personen</h3><span class="cnt${x===L.length?' all':''}" id="infoCnt">${x} von ${L.length} informiert</span></div>
+    ${L.map((r,i)=>`<article class="rcp${ok(i)?' on':''}"><label><input type="checkbox" data-info="${i}"${ok(i)?' checked':''}><span class="nm">${esc(r.name||'Empfänger '+(i+1))}</span><span class="st">${ok(i)?'informiert':''}</span></label>${r.text?`<div class="tx">${txt(r.text)}</div>`:''}</article>`).join('')}</section>`;
+}
 function findTask(n){
   for(const s of D.schemas)for(const ph of PH){const d=s.phasen[ph];if(!d)continue;
     const a=d.auftraege.find(x=>x.nr===n)||d.auftraege.find(x=>base(x.nr)===n);if(a)return{a,b:s.name,ph}}
@@ -504,6 +525,7 @@ function drawDetail(){
   ${res?`<div class="res">${res}</div>`:''}
   ${massL.length?(sm?`<section class="blk"><h3>Massnahme</h3>${massL.map(([key,t])=>`<p style="margin:0 0 6px">${key?`<b>${esc(key)}.</b> `:''}${esc(t)}</p>`).join('')}</section>`
     :`<section class="blk chk"><h3>Massnahmen</h3>${massL.map(([key,t],i)=>`<label><input type="checkbox" data-c="${i}"${ck(i)?' checked':''}><span>${key?`<span class="k">${esc(key)}.</span>`:''}${esc(t)}</span></label>`).join('')}</section>`):''}
+  ${infoBlock(k,n,f)}
   ${k&&k.plan?`<section class="blk"><h3>Karte</h3><button class="planb" id="plan" aria-label="Situationsplan vergrössern"><img id="planImg" alt="Situationsplan Auftrag ${esc(n)}"></button><p class="note">Antippen zum Vergrössern und Zoomen</p></section>`:''}
   ${k&&(k.verb||(k.ende&&endeTxt(k.ende))||k.tel)?`<section class="blk vend">${k.verb?`<div><b>Verbindung</b>${esc(k.verb)}</div>`:''}${k.tel?`<div><b>Telefonliste</b>${esc(k.tel)}</div>`:''}${k.ende&&endeTxt(k.ende)?`<div><b>Ende Auftrag</b>${esc(endeTxt(k.ende))}</div>`:''}</section>`:''}
   ${k&&k.sich&&k.sich.length?`<section class="blk sich"><h3>Sicherheit</h3><ul>${k.sich.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></section>`:''}
@@ -618,7 +640,10 @@ $('v-mass').onclick=e=>{
   if(id==='zIn'||id==='zOut'){zoom=Math.min(3,Math.max(1,zoom+(id==='zIn'?.5:-.5)));const y=$('v-mass').scrollTop;drawDetail();$('v-mass').scrollTop=y;return}
   if(id==='zoom'){const n=sel.n,p=D.pts.find(x=>x.n===n)||D.pts.find(x=>x.n===base(n)||base(x.n)===n);show('karte');setTimeout(()=>map.setView(p.ll,D.plan.zmax),60)}
 };
-$('v-mass').onchange=e=>{const c=e.target.dataset.c;if(c!=null&&sel){const k=sel.n+'|'+c;e.target.checked?st.chk[k]=1:delete st.chk[k];save()}};
+$('v-mass').onchange=e=>{const c=e.target.dataset.c;if(c!=null&&sel){const k=sel.n+'|'+c;e.target.checked?st.chk[k]=1:delete st.chk[k];save()}
+  const ii=e.target.dataset.info;if(ii!=null&&sel){const k=sel.n+'|i'+ii,on=e.target.checked;on?st.chk[k]=1:delete st.chk[k];save();
+    const a=e.target.closest('.rcp');a.classList.toggle('on',on);a.querySelector('.st').textContent=on?'informiert':'';
+    const all=[...document.querySelectorAll('#v-mass [data-info]')],x=all.filter(i=>i.checked).length,c2=$('infoCnt');if(c2){c2.textContent=`${x} von ${all.length} informiert`;c2.classList.toggle('all',x===all.length)}}};
 // ---- Bildbetrachter mit Zoom (Fingerzoom, Ziehen, Doppeltipp, Mausrad, Knöpfe) ----
 const V={s:1,x:0,y:0,fit:1,max:10},ptr=new Map();let pinch=null,lastTap=0,vUrl=null;
 const stage=$('bigStage'),vimg=$('bigImg');

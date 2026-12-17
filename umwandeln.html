@@ -322,7 +322,20 @@ async function readDocx(file){
   const er=/Erstellt\s*durch\s*:?\s*(.*?)(?:Datum|$)/.exec(foot);
   const gm=/Notfallplanung Gemeinde\s+(.+?)\s*(?:Datum|Erstellt|$)/.exec(head+' '+foot);
   const caps=cells.map(c=>ws(c.lines.join(' '))).filter(t=>/^(Massnahmen?\s+[0-9K][0-9 ]*[a-z]?(?:\s*-\s*[a-z])?\s*:|Beobachtungspunkt\b|Nr\.\s*\d)/.test(t)).map(clean);
-  return{nr,phase,bach,sec,mut,erstellt:er?ws(er[1]):'',gemeinde:gm?ws(gm[1]):'',caps,file,z,cells,dx};
+  // Rückseite: «Anweisung an die Betriebe / Personen» (fehlt der Kasten, bleibt info leer)
+  const info=[];
+  const cellText=tc=>C(tc,'p').map(p=>{const t=paraText(p).replace(/\t+/g,' ').replace(/[ \u00a0]+/g,' ').trim();return t&&L(p,'numPr').length&&!/^[-–−•]/.test(t)?'– '+t:t}).filter(Boolean).join('\n');
+  for(const tbl of L(dx,'tbl')){if(info.length)break;
+    const rows=C(tbl,'tr');const hi=rows.findIndex(tr=>C(tr,'tc').some(tc=>C(tc,'p').some(p=>/Anweisung an die Betriebe/i.test(paraText(p)))));
+    if(hi<0)continue;
+    const hc=C(rows[hi],'tc'),own=tc=>C(tc,'p').map(paraText).join(' ');
+    const ai=hc.findIndex(tc=>/Anweisung an die Betriebe/i.test(own(tc))),ni=hc.findIndex(tc=>/Name|Standort|Betrieb/i.test(own(tc))&&!/Anweisung/i.test(own(tc)));
+    for(const tr of rows.slice(hi+1)){const tcs=C(tr,'tc');let name='',text='';
+      if(tcs.length===hc.length&&ai>=0){name=ni>=0?ws(cellText(tcs[ni])):'';text=tcs.slice(ai).map(cellText).filter(Boolean).join('\n');
+        if(ni<0)name=ws(tcs.slice(0,ai).map(cellText).filter(Boolean).join(' '))}
+      else{const ne=tcs.map(cellText).filter(Boolean);if(ne.length<2)continue;name=ws(ne[0]);text=ne.slice(1).join('\n')}
+      if(name||text)info.push({name,text})}}
+  return{nr,phase,bach,sec,mut,erstellt:er?ws(er[1]):'',gemeinde:gm?ws(gm[1]):'',caps,info,file,z,cells,dx};
 }
 
 // ---------- Word-Bilder (nur ohne PDF) ----------
@@ -521,6 +534,8 @@ async function check(){
     if(split.length)rows.push({k:'ok',h:`${split.length} Unteraufträge über den Buchstaben ihrer Word-Datei zugeordnet (z. B. ${esc(split.slice(0,3).map(([n,c])=>n+' → Karte '+c).join(', '))}).`,list:split.map(([n,c])=>`${n} → Auftragskarte ${c}`)});
     if(unused.length)rows.push({k:'warn',h:`<b>${unused.length} Auftragskarten</b> kommen in keinem Ablaufschema vor.`,list:unused});
     if(dups.length)rows.push({k:'warn',h:'<b>Doppelte Auftragsnummern</b> in Word-Dateien – die zuletzt gelesene gilt.',list:dups});
+    const withInfo=words.filter(w=>w.info.length);
+    if(withInfo.length)rows.push({k:'ok',h:`${withInfo.length} Auftragskarten mit «Information an Betriebe / Personen» (${withInfo.reduce((a,w)=>a+w.info.length,0)} Empfänger).`,list:withInfo.map(w=>`${w.nr}: ${w.info.map(i=>i.name).join(', ')}`)});
     const muts=words.map(w=>w.mut).filter(Boolean).sort();const stand=muts.length?muts[muts.length-1]:null;
     const noMut=words.filter(w=>!w.mut).map(w=>w.nr);
     rows.push({k:stand?'ok':'warn',h:stand?`Stand: <b>${fmtD(stand)}</b> (neuestes «Datum Mutation» der Word-Fusszeilen).`:'Kein «Datum Mutation» in den Word-Fusszeilen gefunden.',list:noMut.length&&stand?noMut.map(n=>n+': kein Mutationsdatum'):[]});
@@ -577,7 +592,7 @@ async function build(){
     const ws_=R.words;let qrN=0;
     for(const [i,w] of ws_.entries()){
       prog(.02+.43*i/ws_.length,`Auftragskarte ${w.nr}: Situationsplan und Fotos … (${i+1} / ${ws_.length})`);await sleep();
-      const safe=w.nr.replace(/\W/g,'_');const k={phase:w.phase,bach:w.bach,...w.sec,mut:w.mut,plan:null,bilder:[]};
+      const safe=w.nr.replace(/\W/g,'_');const k={phase:w.phase,bach:w.bach,...w.sec,mut:w.mut,plan:null,bilder:[]};if(w.info.length)k.info=w.info;
       const pm=R.pdf&&R.pdfMap[w.nr];const shots=[];
       if(pm){Object.assign(k,{seite:pm.seite,bis:pm.bis});
         const pdf=R.pdf,P=pdf.P;
