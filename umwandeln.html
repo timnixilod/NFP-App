@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NFP Datenpaket erstellen</title>
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--red:#e4002b;--ink:#111;--mut:#5c5c5c;--line:#e2e2e2;--soft:#f3f3f3;--ok:#1a7f37;--warn:#b25e00;--err:#b00020}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.45 Archivo,system-ui,sans-serif;color:var(--ink);background:#fff;border-top:6px solid var(--red)}
+header{border-bottom:1px solid var(--line);padding:16px 24px}
+.in{max-width:960px;margin:0 auto}
+header .in{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px}
+h1{margin:0;font-size:26px;font-weight:800;font-stretch:112%}
+header p{margin:0;font-size:14px;color:var(--mut)}
+main{padding:24px;display:flex;flex-direction:column;gap:20px}
+section{border:1px solid var(--line);border-radius:14px;padding:20px}
+h2{margin:0 0 4px;font-size:19px;font-weight:800}
+.sub{margin:0 0 14px;font-size:15px;color:var(--mut)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.tile{border:2px dashed #9a9a9a;background:#f7f7f7;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:3px;min-height:92px}
+.tile.ok{border:2px solid var(--ok);background:#f1f8f3}
+.tile.err{border:2px solid var(--err);background:#fff1f2}
+.tile b{font-size:13px;color:var(--mut)}
+.tile.ok b{color:var(--ok)}.tile.err b{color:var(--err)}
+.tile span{font-size:15px;font-weight:700;overflow-wrap:anywhere}
+.tile small{font-size:13px;color:var(--mut)}
+.drop{margin-top:14px;border:2px dashed #9a9a9a;border-radius:12px;padding:18px;text-align:center;color:var(--mut)}
+.drop.on{border-color:var(--red);background:#fff5f6;color:var(--ink)}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #c8c8c8;background:#fff;font:inherit;font-weight:600;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.btn{text-decoration:none;color:var(--ink)}.btn.go{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:default}
+.file{position:relative;overflow:hidden}.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:700}
+label.f input{min-height:44px;padding:0 12px;border:1px solid #c8c8c8;border-radius:10px;font:inherit;font-weight:400}
+.ro{min-height:44px;display:flex;align-items:center;padding:0 12px;border-radius:10px;background:var(--soft);font-weight:400}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px}
+.stats div{background:var(--soft);border-radius:10px;padding:12px}
+.stats b{display:block;font-size:24px;font-weight:800}.stats span{font-size:13px;color:var(--mut)}
+.rep{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.row{display:flex;gap:12px;padding:11px 14px;border-bottom:1px solid var(--line);font-size:15px}
+.row:last-child{border-bottom:0}
+.row i{flex:none;width:22px;height:22px;border-radius:11px;color:#fff;display:grid;place-items:center;font-size:13px;font-weight:800;font-style:normal}
+.row.ok i{background:var(--ok)}.row.warn{background:#fff8e6}.row.warn i{background:var(--warn)}.row.err{background:#fff1f2}.row.err i{background:var(--err)}
+.row div{flex:1;min-width:0}
+.row details{margin-top:4px;font-size:14px;color:#333}.row summary{cursor:pointer;color:var(--mut)}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.thumbs figure{margin:0;width:200px;font-size:12px;color:var(--mut)}.thumbs img{width:200px;border-radius:6px;display:block}
+.prog{height:12px;border-radius:6px;background:var(--soft);overflow:hidden;margin-top:6px}.prog i{display:block;height:100%;width:0;background:var(--red)}
+.note{font-size:14px;color:var(--mut);margin:8px 0 0}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<header><div class="in"><h1>NFP Datenpaket erstellen</h1><p>Läuft im Browser · Dateien bleiben auf diesem Computer</p></div></header>
+<main class="in">
+
+<section>
+<h2>1 · Dateien ablegen</h2>
+<p class="sub">Alle Dateien oder ganze Ordner hineinziehen: Interventionsplan (.tif, allenfalls .tfw), Massnahmenpunkte (.geojson), Ablaufschemas (.xlsx), Auftragskarten (.docx) und, empfohlen, das NFP.pdf.</p>
+<div class="grid" id="tiles"></div>
+<div class="drop" id="drop">Dateien oder Ordner hierher ziehen
+<div class="acts" style="justify-content:center"><label class="btn file">Dateien auswählen<input type="file" id="fFiles" multiple accept=".tif,.tiff,.tfw,.geojson,.json,.xlsx,.docx,.pdf"></label><label class="btn file">Ordner auswählen<input type="file" id="fDir" webkitdirectory multiple></label><button class="btn" id="clear">Liste leeren</button></div></div>
+</section>
+
+<section>
+<h2>2 · Angaben ergänzen</h2>
+<p class="sub">Wird aus den Dateien vorgeschlagen und kann überschrieben werden.</p>
+<div class="grid">
+<label class="f">Gemeinde<input id="gem" placeholder="z. B. Meiringen / Schattenhalb"></label>
+<label class="f">Erstellt durch<input id="erst" placeholder="z. B. FW Meiringen / BSM"></label>
+<div class="f" style="display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:700">Stand<span class="ro" id="stand">neuestes «Datum Mutation» der Word-Dateien</span></div>
+</div>
+</section>
+
+<section>
+<div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 16px;margin-bottom:12px"><h2>3 · Prüfbericht</h2><button class="btn" id="check" disabled>Prüfen</button></div>
+<div id="report"><p class="note" style="margin:0">Nach dem Ablegen der Dateien auf «Prüfen» klicken.</p></div>
+</section>
+
+<section>
+<h2>4 · Datenpaket erstellen</h2>
+<p class="sub">Zerlegt den Plan in Kacheln, holt Situationspläne und Fotos (ohne QR-Codes) und packt alles in ein ZIP für die App.</p>
+<div class="acts" style="margin-top:0"><button class="btn go" id="build" disabled>Datenpaket erstellen</button><a class="btn hide" id="dl" download>ZIP herunterladen</a><span class="note" id="dlInfo" style="margin:0"></span></div>
+<div id="progBox" class="hide"><div class="prog"><i id="prog"></i></div><p class="note" id="progT"></p></div>
+<div id="report2"></div>
+</section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
+<script>
+'use strict';
+const PDFIUM_JS='https://cdn.jsdelivr.net/npm/@embedpdf/pdfium@2.15.1/dist/index.browser.js';
+const PDFIUM_WASM='https://cdn.jsdelivr.net/npm/@embedpdf/pdfium@2.15.1/dist/pdfium.wasm';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ws=s=>String(s??'').replace(/\s+/g,' ').trim();
+const PH=['Gelb','Orange','Rot'];
+const base=n=>String(n).replace(/[a-z]+$/,'');
+const sleep=()=>new Promise(r=>setTimeout(r,0));
+const files={tif:null,tfw:null,geo:null,pdf:null,xlsx:[],docx:[],other:[]};
+let R=null; // Ergebnis der Prüfung
+
+// ---------- Dateien sammeln ----------
+function addFile(f){
+  const n=f.name.toLowerCase();
+  if(n.startsWith('~$')||n.startsWith('.'))return;
+  if(/\.(tif|tiff)$/.test(n))files.tif=f;
+  else if(/\.tfw$/.test(n))files.tfw=f;
+  else if(/\.(geojson|json)$/.test(n))files.geo=f;
+  else if(/\.pdf$/.test(n))files.pdf=f;
+  else if(/\.xlsx$/.test(n)){if(!files.xlsx.some(x=>x.name===f.name))files.xlsx.push(f)}
+  else if(/\.docx$/.test(n)){if(!files.docx.some(x=>x.name===f.name))files.docx.push(f)}
+  else files.other.push(f);
+}
+async function walk(entry){
+  if(entry.isFile)return new Promise(r=>entry.file(f=>{addFile(f);r()},()=>r()));
+  if(entry.isDirectory){const rd=entry.createReader();let all=[];
+    for(;;){const b=await new Promise(r=>rd.readEntries(r,()=>r([])));if(!b.length)break;all=all.concat(b)}
+    for(const e of all)await walk(e)}
+}
+function drawTiles(){
+  const t=(ok,title,main,small,err)=>`<div class="tile${ok?' ok':err?' err':''}"><b>${ok?'✓ ':''}${esc(title)}</b><span>${esc(main)}</span><small>${esc(small||'')}</small></div>`;
+  $('tiles').innerHTML=
+    t(!!files.tif,'Interventionsplan',files.tif?files.tif.name:'.tif fehlt',files.tif?(files.tfw?'mit '+files.tfw.name:'Georeferenz aus GeoTIFF-Tags'):'GeoTIFF aus ArcGIS')+
+    t(!!files.geo,'Massnahmenpunkte',files.geo?files.geo.name:'.geojson fehlt','')+
+    t(files.xlsx.length>0,'Ablaufschemas',files.xlsx.length?files.xlsx.length+' Excel-Dateien':'.xlsx fehlen',files.xlsx.map(f=>f.name).slice(0,3).join(', ')+(files.xlsx.length>3?' …':''))+
+    t(files.docx.length>0,'Auftragskarten',files.docx.length?files.docx.length+' Word-Dateien':'.docx fehlen','')+
+    t(!!files.pdf,'NFP.pdf (empfohlen)',files.pdf?files.pdf.name:'nicht abgelegt',files.pdf?'Fotos mit Symbolen und Pfeilen, Knopf «Original-PDF»':'Ohne PDF: Fotos aus Word, ohne gezeichnete Pfeile');
+  $('check').disabled=!(files.xlsx.length&&files.docx.length);
+}
+const drop=$('drop');
+for(const ev of['dragenter','dragover'])document.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('on')});
+for(const ev of['dragleave','drop'])document.addEventListener(ev,e=>{e.preventDefault();if(ev==='drop'||e.target===document.documentElement)drop.classList.remove('on')});
+document.addEventListener('drop',async e=>{
+  const items=[...(e.dataTransfer.items||[])].map(i=>i.webkitGetAsEntry&&i.webkitGetAsEntry()).filter(Boolean);
+  if(items.length){for(const it of items)await walk(it)}else for(const f of e.dataTransfer.files)addFile(f);
+  R=null;drawTiles();resetOut();
+});
+for(const id of['fFiles','fDir'])$(id).onchange=e=>{for(const f of e.target.files)addFile(f);e.target.value='';R=null;drawTiles();resetOut()};
+$('clear').onclick=()=>{Object.assign(files,{tif:null,tfw:null,geo:null,pdf:null,xlsx:[],docx:[],other:[]});R=null;drawTiles();resetOut();$('report').innerHTML='<p class="note" style="margin:0">Nach dem Ablegen der Dateien auf «Prüfen» klicken.</p>'};
+function resetOut(){$('build').disabled=true;$('dl').classList.add('hide');$('dlInfo').textContent='';$('report2').innerHTML='';$('progBox').classList.add('hide')}
+
+// ---------- XML-Hilfen ----------
+const xml=s=>new DOMParser().parseFromString(s,'application/xml');
+const L=(el,name)=>{const o=[];for(const e of el.getElementsByTagName('*'))if(e.localName===name)o.push(e);return o};
+const C=(el,name)=>[...el.children].filter(e=>e.localName===name);
+const A=(el,name)=>{if(!el)return null;for(const a of el.attributes)if(a.localName===name)return a.value;return null};
+function relsMap(s,dir){const m={};if(!s)return m;for(const r of L(xml(s),'Relationship')){let t=r.getAttribute('Target');
+  if(t.startsWith('/'))t=t.slice(1);else{const parts=(dir+t).split('/'),o=[];for(const p of parts){if(p==='..')o.pop();else if(p&&p!=='.')o.push(p)}t=o.join('/')}
+  m[r.getAttribute('Id')]=t}return m}
+
+// ---------- Excel: Ablaufschemas ----------
+function phaseOfColor(hex){if(!hex||hex.length<6)return null;const r=parseInt(hex.slice(0,2),16),g=parseInt(hex.slice(2,4),16),b=parseInt(hex.slice(4,6),16);
+  if(r>180&&g>200&&b<140)return 'Gelb';if(r>180&&g>=90&&g<=200&&b<120)return 'Orange';if(r>160&&g<90&&b<90)return 'Rot';return null}
+function shapeItems(sps){
+  const out=[];
+  for(const sp of sps){
+    const ps=L(sp,'p').filter(p=>p.namespaceURI&&p.namespaceURI.includes('drawingml'));
+    const anyBu=ps.some(p=>L(p,'buChar').length||L(p,'buAutoNum').length);
+    for(const p of ps){const t=ws(L(p,'t').map(x=>x.textContent).join(''));if(!t)continue;
+      const bu=L(p,'buChar').length||L(p,'buAutoNum').length,none=L(p,'buNone').length;
+      if(anyBu&&!bu&&none&&out.length)out[out.length-1]+=' '+t;else out.push(t)}
+  }
+  return out;
+}
+async function readXlsx(file){
+  const z=await JSZip.loadAsync(file);const rd=p=>z.file(p)?z.file(p).async('string'):Promise.resolve(null);
+  const wb=xml(await rd('xl/workbook.xml')),wbr=relsMap(await rd('xl/_rels/workbook.xml.rels'),'xl/');
+  const ssx=await rd('xl/sharedStrings.xml'),ss=ssx?L(xml(ssx),'si').map(si=>L(si,'t').map(t=>t.textContent).join('')):[];
+  const out=[];
+  for(const sh of L(wb,'sheet')){
+    const path=wbr[A(sh,'id')];if(!path||!z.file(path))continue;
+    const sx=xml(await rd(path));const cells={};let maxRow=0;
+    for(const c of L(sx,'c')){const ref=c.getAttribute('r');const m=/^([A-Z]+)(\d+)$/.exec(ref||'');if(!m)continue;
+      const t=c.getAttribute('t'),v=C(c,'v')[0];let val='';
+      if(t==='s'&&v)val=ss[+v.textContent]||'';else if(t==='inlineStr')val=L(c,'t').map(x=>x.textContent).join('');else if(v)val=v.textContent;
+      val=String(val).trim();if(val){cells[ref]=val;maxRow=Math.max(maxRow,+m[2])}}
+    const get=(col,row)=>cells[col+row]||'';
+    // Kopf: «ABLAUFSCHEMA» in Zeile 1
+    if(!/ABLAUFSCHEMA/i.test(get('A',1)))continue;
+    const name=['B','C','D','E','F'].map(c=>get(c,1)).find(Boolean)||sh.getAttribute('name');
+    const gemeinde=get('A',4)||get('A',3)||'';
+    // Formen (Pfeile)
+    const shr=relsMap(await rd(path.replace(/([^/]+)$/,'_rels/$1.rels')),path.replace(/[^/]+$/,''));
+    const anchors=[];
+    for(const dp of Object.values(shr).filter(t=>/drawings\/drawing\d+\.xml$/.test(t))){
+      const dx=xml(await rd(dp));
+      for(const an of[...L(dx,'twoCellAnchor'),...L(dx,'oneCellAnchor')]){
+        const fr=C(an,'from')[0];const row=fr?+L(fr,'row')[0].textContent+1:0;
+        const sps=L(an,'sp');let ph=null;
+        for(const sp of sps){const pr=C(sp,'spPr')[0];if(!pr)continue;const geo=L(pr,'prstGeom')[0];const g=geo?geo.getAttribute('prst'):'';
+          const col=L(pr,'srgbClr').map(e=>e.getAttribute('val'));const p=col.map(phaseOfColor).find(Boolean);
+          if(p&&(g==='homePlate'||g==='rightArrow'||g==='chevron'||g==='pentagon'||!ph))ph=ph||p}
+        anchors.push({row,ph,items:shapeItems(sps)});
+      }
+    }
+    const arrows=anchors.filter(a=>a.ph).sort((a,b)=>a.row-b.row);
+    for(const t of anchors.filter(a=>!a.ph&&a.items.length)){
+      const cand=arrows.filter(a=>!a.items.length);const pool=cand.length?cand:arrows;
+      if(pool.length){const best=pool.reduce((x,y)=>Math.abs(y.row-t.row)<Math.abs(x.row-t.row)?y:x);best.items=best.items.concat(t.items)}}
+    // Abschnitte aus den Zeilen
+    const segs=[];let cur=null,inH=false;
+    for(let r=5;r<=maxRow;r++){
+      const B=get('B',r),Cc=get('C',r),D=get('D',r);
+      if(/^EREIGNIS$|^AUFTRAG$/i.test(Cc)||/^EL\s*=/.test(get('A',r)))continue;
+      if(/ORGANISATORISCHE HINWEISE/i.test(Cc)){if(!cur){cur={row:r,tasks:[],hinw:[]};segs.push(cur)}inH=true;continue}
+      if(B==='*'){if(cur)cur.hinw.push(ws(Cc));continue}
+      const pm=/^(\d)\.\s*Priorit/i.exec(Cc);
+      if(pm||(B&&B!=='*')){
+        if(!cur||inH){cur={row:r,tasks:[],hinw:[],prio:null};segs.push(cur);inH=false}
+        if(pm){cur.prio=+pm[1];continue}
+        cur.tasks.push({nr:ws(B),text:ws(Cc),adf:D&&!isNaN(+D)?+D:null,prio:cur.prio??null});
+      }
+    }
+    const phasen={};const warn=[];
+    if(segs.length===arrows.length)segs.forEach((s,i)=>{phasen[arrows[i].ph]={krit:arrows[i].items,auftraege:s.tasks,hinw:s.hinw}});
+    else{warn.push(`${segs.length} Abschnitte, aber ${arrows.length} Pfeile – Zuordnung nach Zeile`);
+      for(const s of segs){const a=arrows.filter(a=>a.row<=s.row+2).pop()||arrows[0];if(!a)continue;
+        const d=phasen[a.ph]||(phasen[a.ph]={krit:a.items,auftraege:[],hinw:[]});d.auftraege.push(...s.tasks);d.hinw.push(...s.hinw)}}
+    for(const a of arrows)if(!phasen[a.ph])phasen[a.ph]={krit:a.items,auftraege:[],hinw:[]};
+    out.push({bach:ws(name),phasen,gemeinde,file:file.name,sheet:sh.getAttribute('name'),warn});
+  }
+  return out;
+}
+
+// ---------- Word: Auftragskarten ----------
+const HDR=['Gefahrenquelle / Standort:','Gefahrenprozess:','Ziel des Auftrages:','Massnahmen:','Personalbedarf:','Materialbedarf:','Sicherheit:','Verbindungen:','Zeitverhältnisse:','Anweisungen Ende Auftrag:','Telefonliste:','Situationsplan','Informationstext:'];
+const KEY={'Ziel des Auftrages:':'ziel','Massnahmen:':'mass','Personalbedarf:':'pers','Materialbedarf:':'mat','Sicherheit:':'sich','Verbindungen:':'verb','Zeitverhältnisse:':'zeit','Anweisungen Ende Auftrag:':'ende','Telefonliste:':'tel'};
+const BUL=/^\s*(?:([0-9]{1,2}|[a-z](?:\s*-\s*[a-z])?)[.)]|[−–\-•])\s*/;
+const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const clean=s=>ws(String(s).replace(/[(\[]\s*QR[ -]?Code\s*[)\]]/gi,'')).replace(/\s+([.,;:])/g,'$1');
+function items(lines){const out=[];
+  for(const l of lines){const m=BUL.exec(l);
+    if(m)out.push([m[1]||'',l.slice(m[0].length).trim()]);else if(out.length)out[out.length-1][1]+=' '+l.trim();else if(l.trim())out.push(['',l.trim()])}
+  return out.map(([k,t])=>[k,clean(t)]).filter(([k,t])=>t&&!['-','−','–'].includes(t))}
+function textSections(lines){
+  const keep=[],zus=[];
+  for(const l of lines){const s=ws(l);
+    if(!s||/^(Notfallplanung Gemeinde|Datum Erstellung|Datum Mutation)/.test(s))continue;
+    const m=/Zusätzliche Massnahmen? Phase\s+\w+\s*:\s*(.*)/.exec(s);
+    if(m){zus.push(...m[1].split(/,|\bund\b/).map(x=>x.trim()).filter(Boolean));continue}
+    if(/^Massnahme\s+\S+\s*:/.test(s))continue;
+    keep.push(s)}
+  const sec={};let cur=null;
+  const STOP=/^(Beobachtungspunkt|Guten Tag|Informationstext|Name, Standort|Meine Funktion|Ich habe im Rahmen|Nr\.\s*\d+\s*:|Massnahmen?\s+[0-9K][0-9 ]*[a-z]?(?:\s*-\s*[a-z])?\s*:)/;
+  for(const s of keep){
+    let h=null,rest='';
+    for(const x of HDR){const m=new RegExp('^'+reEsc(x.replace(/:$/,''))+'\\s*(:|$)\\s*(.*)$').exec(s);if(m){h=x;rest=m[2].trim();break}}
+    if(h){cur=KEY[h]||null;if(cur){sec[cur]=sec[cur]||[];if(rest)sec[cur].push(rest)}continue}
+    if(STOP.test(s)||s.startsWith('Situationsplan')){cur=null;continue}
+    if(cur)sec[cur].push(s)}
+  const o={zus};const j=(k,sep)=>items(sec[k]||[]).map(x=>x[1]).join(sep);
+  o.ziel=j('ziel',' ');o.mass=items(sec.mass||[]);
+  for(const k of['pers','mat','zeit','verb','tel'])o[k]=j(k,', ');o.ende=j('ende',' ').replace(/\s*\bNr\.\s*\d+\s*:[\s\S]*$/,'').trim();
+  o.sich=items(sec.sich||[]).map(x=>x[1]);return o}
+function numberingInfo(nx){
+  const abs={},num={};if(!nx)return{abs,num};
+  for(const a of L(nx,'abstractNum')){const id=A(a,'abstractNumId');abs[id]={};
+    for(const l of C(a,'lvl')){const il=A(l,'ilvl');const f=C(l,'numFmt')[0],t=C(l,'lvlText')[0],st=C(l,'start')[0];
+      abs[id][il]={fmt:A(f,'val')||'decimal',text:A(t,'val')||'',start:+(A(st,'val')||1)}}}
+  for(const n of L(nx,'num')){const an=C(n,'abstractNumId')[0];num[A(n,'numId')]=A(an,'val')}
+  return{abs,num}}
+function letter(n){let s='';while(n>0){n--;s=String.fromCharCode(97+n%26)+s;n=Math.floor(n/26)}return s}
+function hiddenRun(r){// weisser oder verborgener Text (in Word unsichtbar)
+  const pr=C(r,'rPr')[0];if(!pr)return false;if(C(pr,'vanish').length||C(pr,'webHidden').length)return true;
+  const c=C(pr,'color')[0];const v=c&&(A(c,'val')||'').toUpperCase();return v==='FFFFFF'||v==='WHITE'}
+function paraText(p){let s='';
+  const rec=el=>{for(const c of el.children){const n=c.localName;
+    if(n==='drawing'||n==='pict'||n==='AlternateContent'||n==='object'||n==='pPr'||n==='rPr'||n==='instrText'||n==='delText')continue;
+    if(n==='r'&&hiddenRun(c))continue;
+    if(n==='t')s+=c.textContent;else if(n==='tab')s+='\t';else if(n==='br'||n==='cr')s+='\n';else rec(c)}};
+  rec(p);return s}
+async function readDocx(file){
+  const z=await JSZip.loadAsync(file);const rd=p=>z.file(p)?z.file(p).async('string'):Promise.resolve(null);
+  const dx=xml(await rd('word/document.xml'));const body=L(dx,'body')[0];
+  const nb=numberingInfo((await rd('word/numbering.xml'))?xml(await rd('word/numbering.xml')):null);
+  const cnt={};
+  const label=p=>{const np=L(p,'numPr')[0];if(!np)return '';const il=A(C(np,'ilvl')[0],'val')||'0',id=A(C(np,'numId')[0],'val');if(!id||id==='0')return '';
+    const a=nb.abs[nb.num[id]];const lv=a&&a[il];if(!lv)return '';const k=id+'|'+il;
+    cnt[k]=(cnt[k]??(lv.start-1))+1;for(const kk of Object.keys(cnt))if(kk.startsWith(id+'|')&&+kk.split('|')[1]>+il)delete cnt[kk];
+    const v=cnt[k];if(lv.fmt==='bullet')return '− ';
+    const s=lv.fmt==='lowerLetter'?letter(v):lv.fmt==='upperLetter'?letter(v).toUpperCase():String(v);
+    return (lv.text.replace(/%\d/,s)||s+'.')+' '};
+  const cells=[];// [{lines,el,row,col}]
+  const doCell=(tc,ri,ci)=>{const lines=[];
+    const rec=el=>{for(const c of el.children){if(c.localName==='p'){const t=paraText(c);const lb=label(c);
+        const parts=t.split('\n');parts.forEach((x,i)=>{if(ws(x)||i===0&&lb)lines.push((i===0?lb:'')+x)})}
+      else if(c.localName==='tbl')for(const tr of C(c,'tr'))for(const tc2 of C(tr,'tc'))rec(tc2);
+      else if(c.localName==='sdt'||c.localName==='sdtContent')rec(c)}};
+    rec(tc);cells.push({lines,el:tc,row:ri,col:ci})};
+  let ri=0;
+  const walkBody=el=>{for(const c of el.children){if(c.localName==='tbl'){for(const tr of C(c,'tr')){let ci=0;for(const tc of C(tr,'tc')){const vm=L(tc,'vMerge')[0];if(!(vm&&!A(vm,'val')&&C(tc,'p').every(p=>!ws(paraText(p)))))doCell(tc,ri,ci);ci++}ri++}}
+    else if(c.localName==='p'){const t=ws(paraText(c));if(t)cells.push({lines:[t],el:c,row:ri++,col:0})}
+    else if(c.localName==='sdt'||c.localName==='sdtContent')walkBody(c)}};
+  walkBody(body);
+  const lines=cells.flatMap(c=>c.lines);
+  const all=lines.join('\n');
+  let nr=null,phase=null,bach='';
+  let m=/PHASE\s+(GELB|ORANGE|ROT)\s+Auftrag\s+([A-Za-z0-9]+)/i.exec(all.replace(/\t/g,' '));
+  if(m){phase=m[1];nr=m[2]}
+  else{m=/Auftrag\s+KOMMANDO\s+(K\d+[a-z]?)/i.exec(all);if(m){nr=m[1].toUpperCase();const p=/PHASE\s+(GELB|ORANGE|ROT)/i.exec(all);phase=p&&p[1]}}
+  const fm=/_(GELB|ORANGE|ROT)_(K?\d+[a-z]?)_/i.exec(file.name);
+  if(!nr&&fm){nr=fm[2].toUpperCase().replace(/^(\d+)([A-Z])$/,(x,a,b)=>a+b.toLowerCase());phase=fm[1]}
+  if(phase)phase=phase[0]+phase.slice(1).toLowerCase();
+  const first=cells.find(c=>c.lines.some(l=>ws(l)));
+  if(first){const t=ws(first.lines.join(' '));
+    if(/KOMMANDO/i.test(t)){const nb2=cells.find(c=>c.row===first.row&&c!==first&&ws(c.lines.join(' ')));bach=nb2?ws(nb2.lines.join(' ')):''}
+    else if(!/^PHASE/i.test(t))bach=t}
+  const sec=textSections(lines);
+  // Fusszeilen
+  let foot='',head='';for(const n of Object.keys(z.files)){const m=/^word\/(footer|header)\d*\.xml$/.exec(n);if(!m)continue;
+    const t=' '+L(xml(await rd(n)),'t').map(t=>t.textContent).join('')+' ';if(m[1]==='footer')foot+=t;else head+=t}
+  foot=ws(foot);head=ws(head);
+  const md=/Datum\s*Mutation\s*:?\s*(\d{1,2})\s*\.\s*(\d{1,2})\s*\.\s*(\d{4})/.exec(foot);
+  const mut=md?`${md[3]}-${md[2].padStart(2,'0')}-${md[1].padStart(2,'0')}`:null;
+  const er=/Erstellt\s*durch\s*:?\s*(.*?)(?:Datum|$)/.exec(foot);
+  const gm=/Notfallplanung Gemeinde\s+(.+?)\s*(?:Datum|Erstellt|$)/.exec(head+' '+foot);
+  const caps=cells.map(c=>ws(c.lines.join(' '))).filter(t=>/^(Massnahmen?\s+[0-9K][0-9 ]*[a-z]?(?:\s*-\s*[a-z])?\s*:|Beobachtungspunkt\b|Nr\.\s*\d)/.test(t)).map(clean);
+  return{nr,phase,bach,sec,mut,erstellt:er?ws(er[1]):'',gemeinde:gm?ws(gm[1]):'',caps,file,z,cells,dx};
+}
+
+// ---------- Word-Bilder (nur ohne PDF) ----------
+async function wordImages(w){
+  const z=w.z;const rels=relsMap(await z.file('word/_rels/document.xml.rels').async('string'),'word/');
+  const st=z.file('word/styles.xml')?xml(await z.file('word/styles.xml').async('string')):null;
+  const dd=st?L(st,'docDefaults')[0]:null;const szE=dd?L(dd,'sz')[0]:null;const DEF=szE?+A(szE,'val')/2:10;
+  const spE=dd?L(dd,'spacing')[0]:null;const AFT=spE&&A(spE,'after')?+A(spE,'after'):0;
+  const load=async t=>{const f=z.file(t);if(!f||!/\.(png|jpe?g|gif|bmp)$/i.test(t))return null;try{return await createImageBitmap(await f.async('blob'))}catch(e){return null}};
+  let plan=null;const photos=[];
+  for(const cell of w.cells){
+    const tc=cell.el;const tcW=L(tc,'tcW')[0];const cw=tcW&&A(tcW,'w')?(+A(tcW,'w')-216)*635:0;
+    const its=[];let py=0;
+    for(const p of L(tc,'p')){
+      const ppr=C(p,'pPr')[0];const sz=ppr&&L(ppr,'sz')[0]?+A(L(ppr,'sz')[0],'val')/2:DEF;
+      const sp=ppr?L(ppr,'spacing')[0]:null;const bef=sp&&A(sp,'before')?+A(sp,'before'):0,aft=sp&&A(sp,'after')?+A(sp,'after'):AFT;
+      const jc=ppr&&L(ppr,'jc')[0]?A(L(ppr,'jc')[0],'val'):'left';
+      for(const d of[...L(p,'anchor'),...L(p,'inline')]){
+        const bl=L(d,'blip')[0];const emb=bl?A(bl,'embed'):null;if(!emb||!rels[emb])continue;
+        const ext=C(d,'extent')[0];const cx=+A(ext,'cx'),cy=+A(ext,'cy');
+        let X=0,Y=0;const anch=d.localName==='anchor';
+        if(anch){const ph=C(d,'positionH')[0],pv=C(d,'positionV')[0];const ox=ph&&C(ph,'posOffset')[0],oy=pv&&C(pv,'posOffset')[0];X=ox?+ox.textContent:0;Y=oy?+oy.textContent:0}
+        else X=jc==='center'&&cw?(cw-cx)/2:(jc==='right'||jc==='end')&&cw?cw-cx:0;
+        const src=L(d,'srcRect')[0];const cr={};if(src)for(const k of['l','t','r','b'])cr[k]=+(A(src,k)||0);
+        its.push({cx,cy,x:X,y:Y+py+bef*635,cr,path:rels[emb]});
+      }
+      py+=(bef+aft)*635+sz*1.223*12700;
+    }
+    if(!its.length)continue;
+    const big=its.filter(i=>i.cx>1500000),small=its.filter(i=>i.cx<=1500000);
+    for(const ph of big){
+      const im=await load(ph.path);if(!im)continue;
+      const c=ph.cr,W=im.width,H=im.height;const sx=W*(c.l||0)/1e5,sy=H*(c.t||0)/1e5,sw=W-sx-W*(c.r||0)/1e5,sh=H-sy-H*(c.b||0)/1e5;
+      const outW=Math.min(ph.cx>5e6?2000:1200,Math.round(sw));const s=outW/ph.cx;const outH=Math.round(ph.cy*s);
+      const cv=document.createElement('canvas');cv.width=outW;cv.height=outH;const g=cv.getContext('2d');g.drawImage(im,sx,sy,sw,sh,0,0,outW,outH);
+      for(const sy_ of small){const dx=sy_.x-ph.x,dy=sy_.y-ph.y;
+        if(dx>-sy_.cx/2&&dx<ph.cx-sy_.cx/2&&dy>-sy_.cy/2&&dy<ph.cy-sy_.cy/2){const si=await load(sy_.path);if(!si)continue;
+          if(await isQRImage(si))continue;g.drawImage(si,Math.max(0,dx*s),Math.max(0,dy*s),sy_.cx*s,sy_.cy*s)}}
+      if(ph.cx>5e6&&!plan)plan=cv;else photos.push(cv);
+    }
+  }
+  return{plan,photos};
+}
+async function isQRImage(bmp){const w=Math.min(400,bmp.width),h=Math.round(bmp.height*w/bmp.width);if(w<20||h<20)return false;
+  const p=20,cv=document.createElement('canvas');cv.width=w+2*p;cv.height=h+2*p;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(bmp,p,p,w,h);
+  const d=g.getImageData(0,0,cv.width,cv.height);return !!jsQR(d.data,cv.width,cv.height)}
+
+// ---------- PDF (PDFium) ----------
+let PF=null;
+async function pdfium(){if(PF)return PF;const mod=await import(PDFIUM_JS);const wasm=await (await fetch(PDFIUM_WASM)).arrayBuffer();
+  const P=await mod.init({wasmBinary:wasm});P.PDFiumExt_Init();PF=P;return P}
+class Pdf{
+  async open(file){this.P=await pdfium();const P=this.P,M=P.pdfium;const buf=new Uint8Array(await file.arrayBuffer());
+    this.ptr=M.wasmExports.malloc(buf.length);M.HEAPU8.set(buf,this.ptr);this.doc=P.FPDF_LoadMemDocument(this.ptr,buf.length,'');
+    if(!this.doc)throw new Error('NFP.pdf kann nicht gelesen werden.');this.n=P.FPDF_GetPageCount(this.doc);this.f4=M.wasmExports.malloc(32);return this}
+  text(i){const P=this.P,M=P.pdfium;const pg=P.FPDF_LoadPage(this.doc,i);const tp=P.FPDFText_LoadPage(pg);const n=P.FPDFText_CountChars(tp);
+    const b=M.wasmExports.malloc((n+1)*2);P.FPDFText_GetText(tp,0,n,b);const s=M.UTF16ToString(b);M.wasmExports.free(b);P.FPDFText_ClosePage(tp);P.FPDF_ClosePage(pg);return s}
+  bounded(tp,l,t,r,b){const P=this.P,M=P.pdfium;const n=P.FPDFText_GetBoundedText(tp,l,t,r,b,0,0);if(!n)return '';const p=M.wasmExports.malloc((n+1)*2);
+    P.FPDFText_GetBoundedText(tp,l,t,r,b,p,n);const s=M.UTF16ToString(p);M.wasmExports.free(p);return s}
+  bounds(o){const P=this.P,M=P.pdfium,f=this.f4;P.FPDFPageObj_GetBounds(o,f,f+4,f+8,f+12);const a=new Float32Array(M.HEAPU8.buffer,f,4);return[a[0],a[1],a[2],a[3]]}
+  objBitmapRGBA(pg,o,pad=20){const P=this.P,M=P.pdfium;const bm=P.FPDFImageObj_GetRenderedBitmap(this.doc,pg,o);if(!bm)return null;
+    const W=P.FPDFBitmap_GetWidth(bm),H=P.FPDFBitmap_GetHeight(bm),S=P.FPDFBitmap_GetStride(bm),bp=P.FPDFBitmap_GetBuffer(bm),hp=M.HEAPU8;
+    const PW=W+2*pad,PH=H+2*pad,d=new Uint8ClampedArray(PW*PH*4).fill(255);let dark=0,bw=0;
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){const s=bp+y*S+x*4,q=((y+pad)*PW+x+pad)*4;const a=hp[s+3];
+      const R_=hp[s+2],G=hp[s+1],B=hp[s];const k=a/255;d[q]=R_*k+255*(1-k);d[q+1]=G*k+255*(1-k);d[q+2]=B*k+255*(1-k);
+      const lum=(d[q]+d[q+1]+d[q+2])/3;if(lum<70)dark++;if(lum<70||lum>190)bw++}
+    P.FPDFBitmap_Destroy(bm);return{d,PW,PH,dark:dark/(W*H),bw:bw/(W*H)}}
+  // Bildobjekte rekursiv (auch in Formularobjekten)
+  imageObjs(pg){const P=this.P,out=[];const n=P.FPDFPage_CountObjects(pg);
+    const rec=(o,parent,top)=>{const t=P.FPDFPageObj_GetType(o);if(t===3)out.push({o,parent,top:top||o});else if(t===5){const k=P.FPDFFormObj_CountObjects(o);for(let i=0;i<k;i++)rec(P.FPDFFormObj_GetObject(o,i),o,top||o)}};
+    for(let i=0;i<n;i++)rec(P.FPDFPage_GetObject(pg,i),null,null);return out}
+  removeQR(pg){const P=this.P;let n=0;const H=P.FPDF_GetPageHeightF(pg);
+    for(const {o,parent,top} of this.imageObjs(pg)){const[l,b,r,t]=this.bounds(top);const w=r-l,h=t-b;
+      if(!(15<w&&w<140&&15<h&&h<140&&w/h>.75&&w/h<1.33))continue;
+      const bm=this.objBitmapRGBA(pg,o);if(!bm)continue;
+      const q=jsQR(bm.d,bm.PW,bm.PH);
+      const looks=40<w&&w<65&&w/h>.9&&w/h<1.1&&bm.bw>.8&&bm.dark>.3&&bm.dark<.65;
+      if(q||looks){const ok=parent?P.FPDFFormObj_RemoveObject(parent,o):P.FPDFPage_RemoveObject(pg,o);if(ok)n++}}
+    if(n)P.FPDFPage_GenerateContent(pg);return n}
+  render(pg,scale,clip){// clip in PDF-Punkten [x0,top0,x1,top1] (top vom oberen Rand)
+    const P=this.P,M=P.pdfium;const W=P.FPDF_GetPageWidthF(pg),H=P.FPDF_GetPageHeightF(pg);
+    const [x0,y0,x1,y1]=clip||[0,0,W,H];const w=Math.max(1,Math.round((x1-x0)*scale)),h=Math.max(1,Math.round((y1-y0)*scale));
+    const bm=P.FPDFBitmap_Create(w,h,0);P.FPDFBitmap_FillRect(bm,0,0,w,h,0xFFFFFFFF);
+    P.FPDF_RenderPageBitmap(bm,pg,-Math.round(x0*scale),-Math.round(y0*scale),Math.round(W*scale),Math.round(H*scale),0,0x01);
+    const bp=P.FPDFBitmap_GetBuffer(bm),S=P.FPDFBitmap_GetStride(bm),hp=M.HEAPU8;const id=new ImageData(w,h),d=id.data;
+    for(let y=0;y<h;y++){let s=bp+y*S,q=y*w*4;for(let x=0;x<w;x++,s+=4,q+=4){d[q]=hp[s+2];d[q+1]=hp[s+1];d[q+2]=hp[s];d[q+3]=255}}
+    P.FPDFBitmap_Destroy(bm);const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').putImageData(id,0,0);return cv}
+}
+function clusters(bbs){bbs=bbs.map(b=>b.slice());let ch=true;
+  while(ch){ch=false;outer:for(let i=0;i<bbs.length;i++)for(let j=i+1;j<bbs.length;j++){const a=bbs[i],b=bbs[j];
+    if(a[0]<=b[2]+3&&b[0]<=a[2]+3&&a[1]<=b[3]+3&&b[1]<=a[3]+3){bbs[i]=[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])];bbs.splice(j,1);ch=true;break outer}}}
+  return bbs.sort((a,b)=>Math.round(a[1]/40)-Math.round(b[1]/40)||a[0]-b[0])}
+function findQR(cv){// sucht QR-Codes: ganzes Bild und die vier Ecken in höherer Auflösung
+  const regs=[[0,0,1,1],[0,0,.45,.55],[.55,0,1,.55],[0,.45,.45,1],[.55,.45,1,1]];
+  for(const [a,b,c,d] of regs){const sx=a*cv.width,sy=b*cv.height,sw=(c-a)*cv.width,sh=(d-b)*cv.height;
+    const w=Math.min(Math.round(sw),a===0&&c===1?1000:700),h=Math.round(sh*w/sw);
+    const t=document.createElement('canvas');t.width=w;t.height=h;const g=t.getContext('2d');g.drawImage(cv,sx,sy,sw,sh,0,0,w,h);
+    const q=jsQR(g.getImageData(0,0,w,h).data,w,h,{inversionAttempts:'dontInvert'});
+    if(q){const k=sw/w,L_=q.location;const ps=[L_.topLeftCorner,L_.topRightCorner,L_.bottomLeftCorner,L_.bottomRightCorner].map(p=>[sx+p.x*k,sy+p.y*k]);
+      return[Math.min(...ps.map(p=>p[0])),Math.min(...ps.map(p=>p[1])),Math.max(...ps.map(p=>p[0])),Math.max(...ps.map(p=>p[1]))]}}
+  return null}
+function smearQR(cv){let n=0;for(let i=0;i<4;i++){const box=findQR(cv);if(!box)break;fillBox(cv,box);n++}return n>0}
+function fillBox(cv,box){
+  const g=cv.getContext('2d');let[x0,y0,x1,y1]=box;
+  const m=(x1-x0)*.18+4;x0=Math.max(0,Math.floor(x0-m));y0=Math.max(0,Math.floor(y0-m));x1=Math.min(cv.width,Math.ceil(x1+m));y1=Math.min(cv.height,Math.ceil(y1+m));
+  const M_=Math.ceil(Math.max(x1-x0,y1-y0)*.5);
+  const sx=Math.max(0,x0-M_),sy=Math.max(0,y0-M_),sw=Math.min(cv.width,x1+M_)-sx,sh=Math.min(cv.height,y1+M_)-sy;
+  const orig=document.createElement('canvas');orig.width=sw;orig.height=sh;orig.getContext('2d').drawImage(cv,sx,sy,sw,sh,0,0,sw,sh);
+  const work=document.createElement('canvas');work.width=sw;work.height=sh;const wg=work.getContext('2d');wg.drawImage(orig,0,0);
+  const hx=x0-sx,hy=y0-sy,hw=x1-x0,hh=y1-y0;
+  // Loch zuerst mit dem Mittel des Randes füllen, dann wiederholt weichzeichnen und das Original ausserhalb des Lochs zurücksetzen
+  const od=orig.getContext('2d').getImageData(0,0,sw,sh).data;let r=0,gg=0,b=0,n=0;
+  for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){const inH=x>=hx&&x<hx+hw&&y>=hy&&y<hy+hh;const nearH=x>=hx-6&&x<hx+hw+6&&y>=hy-6&&y<hy+hh+6;if(inH||!nearH)continue;const i=(y*sw+x)*4;r+=od[i];gg+=od[i+1];b+=od[i+2];n++}
+  wg.fillStyle=n?`rgb(${r/n|0},${gg/n|0},${b/n|0})`:'#888';wg.fillRect(hx,hy,hw,hh);
+  const tmp=document.createElement('canvas');tmp.width=sw;tmp.height=sh;const tg2=tmp.getContext('2d');
+  for(let pass=0;pass<10;pass++){tg2.clearRect(0,0,sw,sh);tg2.filter=`blur(${Math.max(2,Math.round(hw/(6+pass)))}px)`;tg2.drawImage(work,0,0);tg2.filter='none';
+    wg.save();wg.beginPath();wg.rect(hx,hy,hw,hh);wg.clip();wg.drawImage(tmp,0,0);wg.restore()}
+  g.drawImage(work,hx,hy,hw,hh,x0,y0,hw,hh)}
+
+// ---------- Kontrolle ----------
+const NRKEYS=['beschriftung','auftrag_fw','nummer','nr','auftrag','auftragsnr','auftrags_nr','massnahme','label','name'];
+function nrKey(props){const ks=Object.keys(props||{});for(const w of NRKEYS){const k=ks.find(k=>k.toLowerCase()===w);if(k)return k}return null}
+const normKey=s=>ws(s).toLowerCase().replace(/[^a-zäöüéè0-9]+/g,'');
+const titleCase=s=>/[a-zäöü]/.test(s)?s:s.toLowerCase().replace(/(^|[\s/(-])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase());
+function lv03(x,y){if(x>2e6&&y>1e6)return[x-2e6,y-1e6];if(x>4e5&&y>5e4)return[x,y];
+  const p=(y*3600-169028.66)/1e4,l=(x*3600-26782.5)/1e4;
+  return[600072.37+211455.93*l-10938.51*l*p-0.36*l*p*p-44.54*l**3,200147.07+308807.95*p+3745.25*l*l+76.63*p*p-194.56*l*l*p+119.79*p**3]}
+async function readGeo(){
+  const gj=JSON.parse(await files.geo.text());const fs=(gj.features||[]).filter(f=>f&&f.geometry&&f.geometry.type==='Point');
+  const key=fs.length?nrKey(fs[0].properties):null;
+  return{gj,fs,key,pts:fs.map(f=>({n:key?ws(f.properties[key]):'',c:f.geometry.coordinates,p:f.properties}))}}
+async function readTifMeta(){
+  const tiff=await GeoTIFF.fromBlob(files.tif);const im=await tiff.getImage();const W=im.getWidth(),H=im.getHeight();
+  let e0=null,n0=null,res=null,src='GeoTIFF-Tags';
+  try{const o=im.getOrigin(),r=im.getResolution();e0=o[0];n0=o[1];res=Math.abs(r[0])}catch(e){}
+  if(files.tfw){const v=(await files.tfw.text()).trim().split(/\s+/).map(Number);if(v.length>=6&&v.every(x=>!isNaN(x))){res=Math.abs(v[0]);e0=v[4]-v[0]/2;n0=v[5]-v[3]/2;src='.tfw-Datei'}}
+  if(e0!=null&&e0>2e6&&n0>1e6){e0-=2e6;n0-=1e6}
+  return{tiff,im,W,H,e0,n0,res,src}}
+
+function rep(rows){return`<div class="rep">${rows.map(r=>`<div class="row ${r.k}"><i aria-hidden="true">${r.k==='ok'?'✓':'!'}</i><div>${r.h}${r.list&&r.list.length?`<details><summary>${r.list.length} ${r.list.length===1?'Eintrag':'Einträge'} anzeigen</summary>${r.list.map(esc).join('<br>')}</details>`:''}${r.thumbs||''}</div></div>`).join('')}</div>`}
+const fmtD=d=>d?d.split('-').reverse().join('.'):'–';
+
+async function check(){
+  $('check').disabled=true;$('report').innerHTML='<p class="note" style="margin:0">Dateien werden gelesen …</p>';resetOut();
+  const rows=[];let schemas=[],cards={},dups=[];const t0=Date.now();
+  try{
+    for(const f of files.xlsx){try{schemas.push(...await readXlsx(f))}catch(e){rows.push({k:'err',h:`<b>${esc(f.name)}</b> konnte nicht gelesen werden (${esc(e.message)}).`})}}
+    const words=[];
+    for(const [i,f] of files.docx.entries()){$('report').innerHTML=`<p class="note" style="margin:0">Word-Dateien werden gelesen … ${i+1} / ${files.docx.length}</p>`;await sleep();
+      try{const w=await readDocx(f);if(!w.nr){rows.push({k:'warn',h:`<b>${esc(f.name)}</b>: keine Auftragsnummer gefunden, wird übersprungen.`});continue}
+        if(cards[w.nr])dups.push(`${w.nr}: ${f.name} und ${cards[w.nr].file.name}`);cards[w.nr]=w;words.push(w)}
+      catch(e){rows.push({k:'err',h:`<b>${esc(f.name)}</b> konnte nicht gelesen werden (${esc(e.message)}).`})}}
+    // Bachnamen: Schreibweise aus Word übernehmen
+    const disp={};for(const w of words)if(w.bach)disp[normKey(w.bach)]=disp[normKey(w.bach)]||w.bach;
+    for(const s of schemas)s.name=disp[normKey(s.bach)]||titleCase(s.bach);
+    const allTasks=new Map();for(const s of schemas)for(const ph of PH)for(const a of(s.phasen[ph]?.auftraege||[]))if(!allTasks.has(a.nr))allTasks.set(a.nr,{b:s.name,ph});
+    const card=n=>cards[n]||cards[base(n)];
+    // PDF
+    let pdf=null,pdfMap={},pdfMut={};
+    if(files.pdf){$('report').innerHTML='<p class="note" style="margin:0">NFP.pdf wird gelesen …</p>';await sleep();
+      try{pdf=await new Pdf().open(files.pdf);const starts=[];
+        for(let i=0;i<pdf.n;i++){const t=pdf.text(i);const head=t.slice(0,900).replace(/\s+/g,' ');
+          let m=/PHASE\s+(GELB|ORANGE|ROT)\s+Auftrag\s+([A-Za-z0-9]+)/i.exec(head),nr=m&&m[2];
+          if(!nr){const m2=/Auftrag\s+KOMMANDO\s+(K\d+[a-z]?)/i.exec(head);if(m2)nr=m2[1].toUpperCase()}
+          if(nr&&!pdfMap[nr]){pdfMap[nr]={seite:i+1};starts.push(i+1);const md=/Datum\s*Mutation\s*:?\s*(\d{1,2})\.(\d{1,2})\.(\d{4})/.exec(t);if(md)pdfMut[nr]=`${md[3]}-${md[2].padStart(2,'0')}-${md[1].padStart(2,'0')}`}}
+        starts.sort((a,b)=>a-b);for(const v of Object.values(pdfMap)){const nx=starts.find(s=>s>v.seite);v.bis=Math.min(nx?nx-1:pdf.n,v.seite+3)}
+      }catch(e){rows.push({k:'err',h:`NFP.pdf konnte nicht gelesen werden (${esc(e.message)}). Ohne PDF weiterfahren: Datei aus der Liste entfernen.`});pdf=null}}
+    // Punkte
+    let geo=null;if(files.geo){try{geo=await readGeo()}catch(e){rows.push({k:'err',h:`Die GeoJSON-Datei ist ungültig (${esc(e.message)}).`})}}
+    let tif=null;if(files.tif){try{tif=await readTifMeta()}catch(e){rows.push({k:'err',h:`Der Interventionsplan kann nicht gelesen werden (${esc(e.message)}).`})}}
+    // --- Befunde ---
+    if(!files.tif)rows.push({k:'err',h:'<b>Interventionsplan (.tif) fehlt.</b>'});
+    else if(tif&&(tif.e0==null||!tif.res))rows.push({k:'err',h:'<b>Interventionsplan ohne Georeferenz.</b> Beim Export «GeoTIFF-Tags schreiben» oder «World-File schreiben» einschalten, oder die .tfw-Datei mit ablegen.'});
+    else if(tif)rows.push({k:'ok',h:`Interventionsplan ${tif.W} × ${tif.H} Pixel, ${tif.res.toFixed(2)} m pro Pixel (${esc(tif.src)}).`});
+    if(!files.geo)rows.push({k:'err',h:'<b>Massnahmenpunkte (.geojson) fehlen.</b>'});
+    if(!schemas.length)rows.push({k:'err',h:'<b>In den Excel-Dateien wurde kein Ablaufschema gefunden.</b> Erwartet wird «ABLAUFSCHEMA» in Zelle A1.'});
+    else rows.push({k:'ok',h:`${schemas.length} Ablaufschemas: ${esc(schemas.map(s=>s.name+' ('+PH.filter(p=>s.phasen[p]).join(', ')+')').join(' · '))}`});
+    for(const s of schemas){if(s.warn.length)rows.push({k:'warn',h:`<b>${esc(s.name)}</b> (${esc(s.file)}): ${esc(s.warn.join('; '))}. Bitte Phasen in der App prüfen.`});
+      for(const ph of PH){const d=s.phasen[ph];if(d&&!d.krit.length)rows.push({k:'warn',h:`<b>${esc(s.name)} · ${ph}</b>: keine Auslösekriterien im Pfeil gefunden.`})}}
+    const noCard=[...allTasks.keys()].filter(n=>!card(n));
+    rows.push(noCard.length?{k:'warn',h:`<b>${noCard.length} Aufträge ohne Word-Auftragskarte</b> – die App zeigt dort nur den Titel.`,list:noCard}:{k:'ok',h:`Jeder Auftrag hat eine Auftragskarte (${words.length} Word-Dateien).`});
+    const usedZus=new Set(words.flatMap(w=>w.sec.zus));
+    const unused=words.filter(w=>![...allTasks.keys()].some(n=>n===w.nr||base(n)===w.nr)&&!usedZus.has(w.nr)).map(w=>`${w.nr} (${w.file.name})`);
+    if(unused.length)rows.push({k:'warn',h:`<b>${unused.length} Auftragskarten</b> kommen in keinem Ablaufschema vor.`,list:unused});
+    if(dups.length)rows.push({k:'warn',h:'<b>Doppelte Auftragsnummern</b> in Word-Dateien – die zuletzt gelesene gilt.',list:dups});
+    const muts=words.map(w=>w.mut).filter(Boolean).sort();const stand=muts.length?muts[muts.length-1]:null;
+    const noMut=words.filter(w=>!w.mut).map(w=>w.nr);
+    rows.push({k:stand?'ok':'warn',h:stand?`Stand: <b>${fmtD(stand)}</b> (neuestes «Datum Mutation» der Word-Fusszeilen).`:'Kein «Datum Mutation» in den Word-Fusszeilen gefunden.',list:noMut.length&&stand?noMut.map(n=>n+': kein Mutationsdatum'):[]});
+    if(geo){
+      const c0=geo.pts[0]?.c||[0,0];
+      if(!geo.key)rows.push({k:'err',h:'<b>Kein Nummernfeld in den Punkten.</b> Erwartet wird «Beschriftung», «Auftrag_FW» oder «Nummer».'});
+      else rows.push({k:'ok',h:`${geo.pts.length} Punkte, Nummer aus Feld «${esc(geo.key)}».`});
+      if(Math.abs(c0[0])<180)rows.push({k:'warn',h:'<b>Punkte sind in WGS 84 (Längen-/Breitengrad).</b> Dabei verschieben sie sich um bis zu 160 m. Bitte neu exportieren mit «In WGS_1984 projizieren» ausgeschaltet.'});
+      const pn=new Set(geo.pts.map(p=>p.n));const match=(n,a)=>a===n||base(a)===n||base(n)===a;
+      const noPt=[...allTasks.keys()].filter(a=>![...pn].some(n=>match(n,a)));
+      const noTask=[...pn].filter(n=>n&&![...allTasks.keys()].some(a=>match(n,a)));
+      if(noPt.length)rows.push({k:'warn',h:`<b>${noPt.length} Aufträge ohne Punkt</b> auf der Karte.`,list:noPt});
+      if(noTask.length)rows.push({k:'warn',h:`<b>${noTask.length} Punkte</b> gehören zu keinem Auftrag im Ablaufschema.`,list:noTask});
+      if(!noPt.length&&!noTask.length&&geo.key)rows.push({k:'ok',h:'Jeder Auftrag hat einen Punkt und jeder Punkt einen Auftrag.'});
+      const ks=Object.keys(geo.fs[0]?.properties||{}),kB=ks.find(k=>k.toLowerCase()==='beschriftung'),kA=ks.find(k=>k.toLowerCase()==='auftrag_fw');
+      if(kB&&kA){const d=[...new Set(geo.fs.filter(f=>ws(f.properties[kB])!==ws(f.properties[kA])).map(f=>`${ws(f.properties[kB])} ≠ ${ws(f.properties[kA])}`))];
+        if(d.length)rows.push({k:'warn',h:`<b>Beschriftung und Auftrag_FW verschieden:</b> ${esc(d.join(', '))}. Die App nimmt «Beschriftung». Bitte in ArcGIS prüfen.`})}
+      if(tif&&tif.e0!=null){const out=geo.pts.filter(p=>{const[e,n]=lv03(p.c[0],p.c[1]);const x=(e-tif.e0)/tif.res,y=(tif.n0-n)/tif.res;return x<0||y<0||x>tif.W||y>tif.H}).map(p=>p.n);
+        if(out.length)rows.push({k:'warn',h:`<b>${out.length} ${out.length===1?'Punkt liegt':'Punkte liegen'} ausserhalb des Interventionsplans.</b>`,list:out})}
+    }
+    if(files.pdf&&pdf){
+      const miss=words.filter(w=>!pdfMap[w.nr]).map(w=>w.nr);
+      rows.push(miss.length?{k:'warn',h:`<b>${miss.length} Auftragskarten nicht im NFP.pdf gefunden</b> – Fotos dafür kommen aus Word.`,list:miss}:{k:'ok',h:`NFP.pdf: ${pdf.n} Seiten, alle ${words.length} Auftragskarten gefunden.`});
+      const diff=words.filter(w=>pdfMap[w.nr]&&w.mut&&pdfMut[w.nr]&&w.mut!==pdfMut[w.nr]).map(w=>`${w.nr}: Word ${fmtD(w.mut)}, PDF ${fmtD(pdfMut[w.nr])}`);
+      if(diff.length)rows.push({k:'warn',h:`<b>Word und NFP.pdf haben bei ${diff.length} Karten verschiedene Mutationsdaten.</b> Das PDF ist dort evtl. nicht aktuell; Fotos kommen trotzdem aus dem PDF.`,list:diff});
+    }else rows.push({k:'warn',h:'<b>Kein NFP.pdf abgelegt.</b> Fotos kommen aus Word: Symbole werden eingesetzt, gezeichnete Pfeile und Linien fehlen. Der Knopf «Original-PDF» erscheint nicht.'});
+    // Vorschläge Gemeinde / Ersteller
+    const gem=schemas.find(s=>s.gemeinde)?.gemeinde||words.find(w=>w.gemeinde)?.gemeinde||'';
+    if(!$('gem').value&&gem)$('gem').value=titleCase(gem);
+    const cnt={};for(const w of words)if(w.erstellt)cnt[w.erstellt]=(cnt[w.erstellt]||0)+1;
+    const er=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];if(!$('erst').value&&er)$('erst').value=er[0];
+    $('stand').textContent=stand?fmtD(stand)+' (aus den Word-Fusszeilen)':'kein Mutationsdatum gefunden';
+    const nTasks=allTasks.size;
+    R={schemas,cards,words,pdf,pdfMap,geo,tif,stand,err:rows.some(r=>r.k==='err')};
+    const order={err:0,warn:1,ok:2};rows.sort((a,b)=>order[a.k]-order[b.k]);
+    $('report').innerHTML=`<div class="stats"><div><b>${schemas.length}</b><span>Ablaufschemas</span></div><div><b>${nTasks}</b><span>Aufträge</span></div><div><b>${words.length}</b><span>Auftragskarten</span></div><div><b>${geo?geo.pts.length:0}</b><span>Punkte</span></div><div><b>${fmtD(stand)}</b><span>Stand</span></div></div>`+rep(rows)+
+      `<p class="note">${R.err?'<b>Rote Zeilen müssen behoben werden, bevor das Paket erstellt werden kann.</b> ':''}Gelbe Zeilen sind Hinweise. Geprüft in ${((Date.now()-t0)/1000).toFixed(1)} s.</p>`;
+    $('build').disabled=R.err;
+  }catch(e){console.error(e);$('report').innerHTML=rep([{k:'err',h:'Fehler beim Prüfen: '+esc(e.message||e)}])}
+  $('check').disabled=false;
+}
+$('check').onclick=check;
+
+// ---------- Paket bauen ----------
+const toBlob=(cv,q)=>new Promise(r=>cv.toBlob(r,'image/jpeg',q));
+function prog(p,t){$('progBox').classList.remove('hide');$('prog').style.width=Math.round(p*100)+'%';$('progT').textContent=t}
+function fit(cv,maxW){if(cv.width<=maxW)return cv;const o=document.createElement('canvas');o.width=maxW;o.height=Math.round(cv.height*maxW/cv.width);const g=o.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(cv,0,0,o.width,o.height);return o}
+async function build(){
+  if(!R||R.err)return;$('build').disabled=true;$('check').disabled=true;$('dl').classList.add('hide');
+  const zip=new JSZip();const rows2=[];const smeared=[];const t0=Date.now();
+  try{
+    const karten={};const sname=Object.fromEntries(R.schemas.map(s=>[normKey(s.bach),s.name]));
+    // 1) Situationspläne und Fotos
+    const ws_=R.words;let qrN=0;
+    for(const [i,w] of ws_.entries()){
+      prog(.02+.43*i/ws_.length,`Auftragskarte ${w.nr}: Situationsplan und Fotos … (${i+1} / ${ws_.length})`);await sleep();
+      const safe=w.nr.replace(/\W/g,'_');const k={phase:w.phase,bach:w.bach,...w.sec,mut:w.mut,plan:null,bilder:[]};
+      const pm=R.pdf&&R.pdfMap[w.nr];const shots=[];
+      if(pm){Object.assign(k,{seite:pm.seite,bis:pm.bis});
+        const pdf=R.pdf,P=pdf.P;
+        for(let pn=pm.seite;pn<=pm.bis;pn++){
+          const pg=P.FPDF_LoadPage(pdf.doc,pn-1);const H=P.FPDF_GetPageHeightF(pg),W=P.FPDF_GetPageWidthF(pg);
+          const imgs=[...new Set(pdf.imageObjs(pg).map(x=>x.top))].map(o=>{const[l,b,r,t]=pdf.bounds(o);return[l,H-t,r,H-b]}).filter(b=>b[2]-b[0]>140&&b[3]-b[1]>40);
+          if(pn===pm.seite){const wide=imgs.filter(b=>b[2]-b[0]>400);
+            if(wide.length){const u=[Math.min(...wide.map(b=>b[0])),Math.min(...wide.map(b=>b[1])),Math.max(...wide.map(b=>b[2])),Math.max(...wide.map(b=>b[3]))];
+              const cv=fit(pdf.render(pg,4,u),2000);zip.file(`img/${safe}_plan.jpg`,await toBlob(cv,.62));k.plan=`img/${safe}_plan.jpg`}
+            P.FPDF_ClosePage(pg);continue}
+          if(!imgs.length){P.FPDF_ClosePage(pg);continue}
+          qrN+=pdf.removeQR(pg);
+          const cl=clusters(imgs);const tp=P.FPDFText_LoadPage(pg);
+          for(const [j,b] of cl.entries()){
+            const cv=fit(pdf.render(pg,2.4,b),1200);
+            if(smearQR(cv))smeared.push({nr:w.nr,cv});
+            // Bildtext unter dem Foto (falls Word-Texte nicht passen)
+            const side=cl.filter(c=>c!==b&&c[1]<b[3]&&b[1]<c[3]);let cx0,cx1;
+            if(b[2]-b[0]>350||!side.length){cx0=0;cx1=W}else if((b[0]+b[2])/2<W/2){cx0=0;cx1=W/2}else{cx0=W/2;cx1=W}
+            const nxt=Math.min(...cl.filter(c=>c[1]>b[3]-2).map(c=>c[1]),H-60);
+            let cap=ws(pdf.bounded(tp,cx0,H-b[3]+2,cx1,H-Math.min(nxt,b[3]+90)));
+            const cm=/(Massnahme|Beobachtungspunkt)\b.*/.exec(cap);cap=cm?clean(cm[0]):'';
+            shots.push({cv,cap,name:`img/${safe}_${pn}_${j+1}.jpg`});
+          }
+          P.FPDFText_ClosePage(tp);P.FPDF_ClosePage(pg);
+        }
+      }else{
+        const wi=await wordImages(w);
+        if(wi.plan){zip.file(`img/${safe}_plan.jpg`,await toBlob(fit(wi.plan,2000),.62));k.plan=`img/${safe}_plan.jpg`}
+        wi.photos.forEach((cv,j)=>shots.push({cv:fit(cv,1200),cap:'',name:`img/${safe}_w_${j+1}.jpg`}));
+      }
+      const useWord=w.caps.length===shots.length;
+      for(const [j,s] of shots.entries()){zip.file(s.name,await toBlob(s.cv,.64));k.bilder.push([s.name,useWord?w.caps[j]:(s.cap||'')])}
+      karten[w.nr]=k;
+    }
+    // 2) Kacheln
+    const tif=R.tif,T=1024,W=tif.W,H=tif.H;const zmax=Math.max(0,Math.ceil(Math.log2(Math.max(W,H)/T)));
+    const bg='#f4f4f2';const lvlW=Math.ceil(W/2),lvlH=Math.ceil(H/2);
+    let half=null;if(zmax>0){half=document.createElement('canvas');half.width=lvlW;half.height=lvlH;const hg=half.getContext('2d');hg.fillStyle=bg;hg.fillRect(0,0,lvlW,lvlH)}
+    const nx=Math.ceil(W/T),ny=Math.ceil(H/T);let nT=0;
+    const band=document.createElement('canvas');band.width=W;band.height=T;const bgc=band.getContext('2d');
+    for(let ty=0;ty<ny;ty++){
+      prog(.45+.4*ty/ny,`Plan wird in Kacheln zerlegt … Zeile ${ty+1} / ${ny}`);await sleep();
+      const y0=ty*T,y1=Math.min(H,y0+T),bh=y1-y0;
+      const rgb=await tif.im.readRGB({window:[0,y0,W,y1],interleave:true});
+      const id=new ImageData(W,bh),d=id.data;for(let i=0,j=0;i<rgb.length;i+=3,j+=4){d[j]=rgb[i];d[j+1]=rgb[i+1];d[j+2]=rgb[i+2];d[j+3]=255}
+      bgc.putImageData(id,0,0);
+      for(let tx=0;tx<nx;tx++){const t=document.createElement('canvas');t.width=T;t.height=T;const g=t.getContext('2d');g.fillStyle=bg;g.fillRect(0,0,T,T);
+        const x0=tx*T,w=Math.min(T,W-x0);g.drawImage(band,x0,0,w,bh,0,0,w,bh);zip.file(`tiles/${zmax}/${tx}/${ty}.jpg`,await toBlob(t,.72));nT++}
+      if(half){const hg=half.getContext('2d');hg.imageSmoothingQuality='high';hg.drawImage(band,0,0,W,bh,0,y0/2,W/2,bh/2)}
+    }
+    let lvl=half;
+    for(let z=zmax-1;z>=0;z--){
+      prog(.86+.06*(zmax-1-z)/Math.max(1,zmax),`Übersichtsstufen der Karte … ${zmax-z} / ${zmax}`);await sleep();
+      const lw=lvl.width,lh=lvl.height;
+      for(let tx=0;tx<Math.ceil(lw/T);tx++)for(let ty=0;ty<Math.ceil(lh/T);ty++){const t=document.createElement('canvas');t.width=T;t.height=T;const g=t.getContext('2d');g.fillStyle=bg;g.fillRect(0,0,T,T);
+        const w=Math.min(T,lw-tx*T),h=Math.min(T,lh-ty*T);g.drawImage(lvl,tx*T,ty*T,w,h,0,0,w,h);zip.file(`tiles/${z}/${tx}/${ty}.jpg`,await toBlob(t,.72));nT++}
+      if(z>0){const n=document.createElement('canvas');n.width=Math.ceil(lw/2);n.height=Math.ceil(lh/2);const g=n.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(lvl,0,0,n.width,n.height);lvl=n}
+    }
+    // 3) JSON und PDF
+    prog(.93,'Paket wird zusammengestellt …');await sleep();
+    const info={gemeinde:ws($('gem').value)||'Gemeinde',stand:R.stand,erstellt:ws($('erst').value),version:4,
+      hinweis:'Erstellt mit der Umwandlungsseite aus Excel, Word'+(files.pdf?' und NFP.pdf':'')+'.',erzeugt:new Date().toISOString().slice(0,19),pdf:!!files.pdf};
+    zip.file('info.json',JSON.stringify(info));
+    zip.file('plan.json',JSON.stringify({w:W,h:H,e0:tif.e0,n0:tif.n0,res:tif.res,tile:T,zmax}));
+    zip.file('massnahmen.json',JSON.stringify(R.geo.gj));
+    zip.file('ablaufschema.json',JSON.stringify(R.schemas.map(s=>({bach:s.bach,name:s.name,phasen:s.phasen}))));
+    zip.file('seiten.json',JSON.stringify({seitenzahl:R.pdf?R.pdf.n:0,karten}));
+    if(files.pdf)zip.file('NFP.pdf',files.pdf);
+    const blob=await zip.generateAsync({type:'blob',compression:'STORE'},m=>prog(.94+.06*m.percent/100,'ZIP wird geschrieben … '+Math.round(m.percent)+' %'));
+    const g=info.gemeinde.split(/[\/,]/)[0].trim().replace(/[^\p{L}\p{N}]+/gu,'_');
+    const name=`NFP_${g}_${R.stand||'ohne_Stand'}.zip`;
+    const a=$('dl');if(a.href)URL.revokeObjectURL(a.href);a.href=URL.createObjectURL(blob);a.download=name;a.classList.remove('hide');
+    $('dlInfo').textContent=`${name} · ${(blob.size/1e6).toFixed(0)} MB`;
+    prog(1,`Fertig in ${Math.round((Date.now()-t0)/1000)} s: ${Object.keys(karten).length} Auftragskarten, ${Object.values(karten).reduce((s,k)=>s+k.bilder.length,0)} Fotos, ${nT} Kacheln.`);
+    if(files.pdf)rows2.push({k:'ok',h:`${qrN} QR-Codes aus den Fotos entfernt, Symbole und Pfeile bleiben erhalten.`});
+    if(smeared.length){const th=[];for(const s of smeared)th.push(`<figure><img src="${URL.createObjectURL(await toBlob(fit(s.cv,400),.8))}" alt="Foto ${esc(s.nr)}">${esc(s.nr)}</figure>`);
+      rows2.push({k:'warn',h:`<b>Bei ${smeared.length} Fotos war der QR-Code ins Foto eingebaut.</b> Die Stelle ist übermalt. Bitte kurz ansehen.`,thumbs:`<div class="thumbs">${th.join('')}</div>`})}
+    const capMiss=Object.entries(karten).filter(([n,k])=>k.bilder.some(b=>!b[1])).map(([n])=>n);
+    if(capMiss.length)rows2.push({k:'warn',h:`<b>${capMiss.length} Karten mit Fotos ohne Bildtext.</b>`,list:capMiss});
+    $('report2').innerHTML=rows2.length?'<div style="margin-top:14px">'+rep(rows2)+'</div>':'';
+    a.click();
+  }catch(e){console.error(e);prog(0,'Fehler: '+(e.message||e));$('report2').innerHTML=rep([{k:'err',h:'Das Paket konnte nicht erstellt werden: '+esc(e.message||e)}])}
+  $('build').disabled=false;$('check').disabled=false;
+}
+$('build').onclick=build;
+drawTiles();
+</script>
+</body>
+</html>

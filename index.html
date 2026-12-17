@@ -2,7 +2,7 @@
 <html lang="de-CH">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>NFP Meiringen Testapp</title>
 <meta name="claude:search" content="App zur Notfallplanung Naturgefahren für Feuerwehren mit vier Reitern oben: Phase, Karte, Massnahme und Einstellungen. Ein Datenpaket mit Interventionsplan, Auftragspunkten und PDF wird vom Gerät geladen und offline gespeichert; pro Bach löst man Phasen über die Kriterienbox des Ablaufschemas aus, die Karte zeigt dann nur deren Aufträge, und jede Auftragskarte öffnet sich direkt aus dem PDF. Ähnlich einer Einsatzkarte oder Feuerwehr-Lageübersicht für Handy und Tablet.">
 <link rel="manifest" href="manifest.webmanifest">
@@ -19,7 +19,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;height:100vh;height:100dvh;overscroll-behavior:none}
+body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;height:100vh;height:100dvh;overscroll-behavior:none}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--red);outline-offset:2px}
@@ -66,7 +66,7 @@ nav.rail{flex:none;display:flex;border-bottom:1px solid var(--line);background:v
   </nav>
   <div class="views">
     <section class="view" id="v-phase" role="tabpanel" aria-labelledby="t-phase" hidden></section>
-    <section class="view" id="v-karte" role="tabpanel" aria-labelledby="t-karte" hidden><div id="map"></div><div id="hint"></div><div id="lage" aria-label="Phasen pro Bach"></div><div id="noData" class="empty" hidden></div></section>
+    <section class="view" id="v-karte" role="tabpanel" aria-labelledby="t-karte" hidden><div id="map"></div><div id="hint"></div><div id="lage" aria-label="Phasen pro Bach"></div><button id="gpsBtn" aria-label="Mein Standort" title="Mein Standort"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg></button><div id="toast" role="status"></div><div id="noData" class="empty" hidden></div></section>
     <section class="view" id="v-mass" role="tabpanel" aria-labelledby="t-mass" hidden></section>
     <section class="view" id="v-ein" role="tabpanel" aria-labelledby="t-ein"><p class="sub">App wird gestartet …</p></section>
   </div>
@@ -193,6 +193,26 @@ h2.vt{margin:0 0 4px;font-size:26px;line-height:1.05;font-weight:800;font-stretc
 #vCap:empty{display:none}
 .gal img,#pages canvas{cursor:zoom-in}
 .kontakt a{color:inherit;font-weight:700}
+.blist{display:grid;gap:8px}
+.brow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;min-height:60px;padding:8px 14px;border:1px solid var(--line);border-left:8px solid var(--c,var(--line));border-radius:12px;background:var(--bg)}
+.brow .bn{flex:1;font-size:17px;font-weight:800}
+.brow .bp{font-size:14px;color:var(--mut);font-weight:600;text-align:right}
+.brow .go{font-size:22px;color:var(--mut)}
+.dots{display:inline-flex;gap:4px}
+.gsec{margin-bottom:6px}
+.gsec .grp{position:sticky;top:-16px;z-index:4;background:var(--bg);margin:0 -16px;padding:12px 16px 8px;border-bottom:1px solid var(--line)}
+@media(max-width:520px){.gsec .grp{top:-12px;margin:0 -12px;padding:10px 12px 8px}}
+.gsec .tasks{margin-top:8px}
+.pt.big.done{box-shadow:0 0 0 4px var(--bg),0 0 0 8px #1a7f37,0 1px 4px rgba(0,0,0,.45)}
+.task.hl{background:var(--soft)}
+#gpsBtn{position:absolute;right:10px;top:10px;z-index:900;width:48px;height:48px;border-radius:24px;border:1px solid var(--line);background:var(--bg);display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+#gpsBtn svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2}
+#gpsBtn.on{color:#1565c0}
+#toast{position:absolute;left:50%;top:58px;transform:translateX(-50%);z-index:950;background:#111;color:#fff;border-radius:10px;padding:8px 12px;font-size:14px;max-width:calc(100% - 40px);text-align:center}
+#toast:empty{display:none}
+.me{width:18px;height:18px;border-radius:50%;background:#1565c0;border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.3),0 1px 4px rgba(0,0,0,.4)}
+@keyframes sl{from{transform:translateX(var(--sx));opacity:.3}to{transform:none;opacity:1}}
+.slide{animation:sl .22s ease-out}
 </style>
 <div class="modal" id="modal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="mText"><p id="mText"></p><div class="acts"><button class="btn" id="mNo">Abbrechen</button><button class="btn go" id="mYes">OK</button></div></div></div>
 <div id="big" hidden role="dialog" aria-label="Bild gross"><div id="bigStage"><img id="bigImg" alt=""></div>
@@ -230,19 +250,25 @@ const DB={
 
 // ---- Zustand ----
 const KEY='nfp-app-lage';
-let st={level:{},done:{},hint:{},chk:{},all:false};
+let st={ph:{},done:{},hint:{},chk:{},all:false};
 try{Object.assign(st,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
-st.chk=st.chk||{};
+st.chk=st.chk||{};st.ph=st.ph||{};
+if(st.level){for(const[b,k]of Object.entries(st.level))for(let i=0;i<k;i++)(st.ph[b]=st.ph[b]||{})[PH[i]]=1;delete st.level}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
-let D=null,map=null,fitted=false,bach=null,sel=null,hist=[],view='ein',doc=null,zoom=1,busy=null,msg=null,renderTok=0,showPdf=false,urls=[],gi=0,mFn=null;
+let D=null,map=null,fitted=false,bach=null,massPos={list:0,detail:0},anchor=null,gps=null,gpsWatch=null,toastT=0,sel=null,hist=[],view='ein',doc=null,zoom=1,busy=null,msg=null,renderTok=0,showPdf=false,urls=[],gi=0,mFn=null;
 const KONTAKT={mail:'tim.steffen@be.ch',tel:'+41 31 635 27 65'};
 function confirmBox(text,yes,fn){$('mText').textContent=text;$('mYes').textContent=yes;mFn=fn;$('modal').hidden=false;$('mYes').focus()}
 const closeModal=()=>{$('modal').hidden=true;mFn=null};
-const lv=b=>st.level[b]||0;
-const anyLevel=()=>D&&D.schemas.some(s=>lv(s.name)>0);
-const phOn=(b,ph)=>st.all||!anyLevel()||lv(b)>=PH.indexOf(ph)+1;
-const shown=p=>st.all||!anyLevel()||p.mem.some(m=>lv(m.b)>=PH.indexOf(m.ph)+1);
+const on=(b,ph)=>!!(st.ph[b]&&st.ph[b][ph]);
+const act=b=>PH.filter(ph=>on(b,ph));
+const lv=b=>{const a=act(b);return a.length?PH.indexOf(a[a.length-1])+1:0};
+const anyLevel=()=>D&&D.schemas.some(s=>act(s.name).length>0);
+const phOn=(b,ph)=>st.all||!anyLevel()||on(b,ph);
+const shown=p=>st.all||!anyLevel()||p.mem.some(m=>on(m.b,m.ph));
+const dots=b=>`<span class="dots">${act(b).map(ph=>`<i class="dot" style="background:${COL[ph]}"></i>`).join('')||'<i class="dot"></i>'}</span>`;
 const karte=n=>D.karten[n]||D.karten[base(n)];
+// Bildtexte wie «Nr.1: Eingesetzte Dammbalken …» gehören zu den Fotos, nicht zu «Ende Auftrag»
+const endeTxt=s=>String(s).replace(/\s*\bNr\.\s*\d+\s*:[\s\S]*$/,'').trim();
 
 // WGS84 → LV03 (Näherung swisstopo, ca. 1 m); LV95 und LV03 werden direkt übernommen
 function toLV03([x,y]){
@@ -272,7 +298,7 @@ function build(meta){
     return{n,t,mem,ph:mem[0]?.ph||k?.phase||null,ll:L.CRS.Simple.pointToLatLng(L.point((e-pl.e0)/pl.res,(pl.n0-no)/pl.res),pl.zmax)};
   });
   pts.sort((a,b)=>a.n.localeCompare(b.n,'de',{numeric:true}));
-  return{check:meta.check,info:meta.info||{},plan:pl,schemas,karten:meta.karten,pts,ptsSrc:meta.ptsSrc,seitenzahl:meta.seitenzahl};
+  return{hasPdf:meta.hasPdf!==false,check:meta.check,info:meta.info||{},plan:pl,schemas,karten:meta.karten,pts,ptsSrc:meta.ptsSrc,seitenzahl:meta.seitenzahl};
 }
 
 // ---- Import ----
@@ -280,7 +306,7 @@ async function importZip(file){
   busy={t:'Paket wird geöffnet …',p:0};msg=null;render();
   await loadScript(LIB.zip);
   const z=await JSZip.loadAsync(file);
-  const need=['info.json','plan.json','ablaufschema.json','seiten.json','NFP.pdf'];
+  const need=['info.json','plan.json','ablaufschema.json','seiten.json'];
   const miss=need.filter(n=>!z.file(n));
   if(miss.length)throw new Error('Im Paket fehlt: '+miss.join(', '));
   const js=async n=>JSON.parse(await z.file(n).async('string'));
@@ -299,13 +325,13 @@ async function importZip(file){
     const part=await Promise.all(imgs.slice(i,i+25).map(async n=>['i/'+n.slice(4),await z.file(n).async('arraybuffer')]));
     await DB.putMany(part);busy={t:`Bilder werden gespeichert … ${Math.min(i+25,imgs.length)} / ${imgs.length}`,p:.8+(i+25)/Math.max(imgs.length,1)*.1};drawEin();
   }
-  busy={t:'PDF wird gespeichert …',p:.92};drawEin();
-  await DB.putMany([['pdf',await z.file('NFP.pdf').async('arraybuffer')]]);
+  const hasPdf=!!z.file('NFP.pdf');
+  if(hasPdf){busy={t:'PDF wird gespeichert …',p:.92};drawEin();await DB.putMany([['pdf',await z.file('NFP.pdf').async('arraybuffer')]])}
   busy={t:'Speicher wird geprüft …',p:.97};drawEin();
   const keys=await DB.keys();
-  const nT=keys.filter(k=>k.startsWith('t/')).length,nI=keys.filter(k=>k.startsWith('i/')).length,hasPdf=keys.includes('pdf');
-  meta.check={tiles:[nT,tiles.length],imgs:[nI,imgs.length],pdf:hasPdf,at:Date.now()};
-  if(nT<tiles.length||nI<imgs.length||!hasPdf)throw new Error(`Nicht alles konnte gespeichert werden (Kacheln ${nT}/${tiles.length}, Bilder ${nI}/${imgs.length}, PDF ${hasPdf?'ok':'fehlt'}). Vermutlich ist der Speicher voll.`);
+  const nT=keys.filter(k=>k.startsWith('t/')).length,nI=keys.filter(k=>k.startsWith('i/')).length,pdfOk=keys.includes('pdf');
+  meta.check={tiles:[nT,tiles.length],imgs:[nI,imgs.length],pdf:hasPdf?pdfOk:null,at:Date.now()};meta.hasPdf=hasPdf;
+  if(nT<tiles.length||nI<imgs.length||(hasPdf&&!pdfOk))throw new Error(`Nicht alles konnte gespeichert werden (Kacheln ${nT}/${tiles.length}, Bilder ${nI}/${imgs.length}, PDF ${pdfOk?'ok':'fehlt'}). Vermutlich ist der Speicher voll.`);
   await DB.putMany([['meta',meta]]);
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   setData(meta);
@@ -342,7 +368,7 @@ async function importFiles(list){
 }
 function setData(meta){
   D=build(meta);
-  if(!D.schemas.some(s=>s.name===bach))bach=D.schemas[0]?.name||null;
+  if(!D.schemas.some(s=>s.name===bach))bach=null;
   if(map){map.remove();map=null;fitted=false}
   $('title').textContent='Notfallplanung '+(D.info.gemeinde||'');
 }
@@ -389,13 +415,13 @@ function drawMarkers(){
     if(!v&&map.hasLayer(p.m))p.m.remove();
     p.m.setIcon(icon(p));
   }
-  $('lage').innerHTML=D.schemas.filter(s=>lv(s.name)>0).map(s=>{const k=lv(s.name);return`<button class="chip" data-b="${esc(s.name)}" title="Phase für ${esc(s.name)} ändern"><i class="dot" style="background:${COL[PH[k-1]]}"></i>${esc(s.name)} · ${PH[k-1]}</button>`}).join('');
-  const n=D.pts.filter(shown).length;
-  $('hint').textContent=!D.pts.length?'Keine Auftragspunkte geladen':!anyLevel()?'Noch keine Phase ausgelöst · alle Punkte sichtbar'
-    :st.all?'Alle Punkte sichtbar':`${n} ${n===1?'Punkt':'Punkte'} der ausgelösten Phasen`;
+  $('lage').innerHTML=D.schemas.filter(s=>act(s.name).length).map(s=>`<button class="chip" data-b="${esc(s.name)}" title="Phasen für ${esc(s.name)} ändern">${dots(s.name)}${esc(s.name)} · ${act(s.name).join(' + ')}</button>`).join('');
+  const nr=new Set();for(const s of D.schemas)for(const ph of act(s.name))for(const a of(s.phasen[ph]?.auftraege||[]))nr.add(a.nr);
+  const x=[...nr].filter(n=>st.done[n]).length;
+  $('hint').textContent=!D.pts.length?'Keine Auftragspunkte geladen':!anyLevel()?'':`${x} von ${nr.size} ${nr.size===1?'Auftrag':'Aufträgen'} erledigt`;
 }
 function drawRail(){
-  const m=D?Math.max(0,...D.schemas.map(s=>lv(s.name))):0;
+  const m=D?Math.max(0,...D.schemas.map(s=>lv(s.name))):0;//höchste ausgelöste Phase
   $('phDot').hidden=!m;if(m)$('phDot').style.background=COL[PH[m-1]];
 }
 function taskRows(list,b,ph){
@@ -409,15 +435,20 @@ function taskRows(list,b,ph){
 }
 function drawPhase(){
   if(!D){$('v-phase').innerHTML=emptyHTML;return}
-  const s=D.schemas.find(x=>x.name===bach)||D.schemas[0];if(!s)return;
-  const l=lv(s.name);
-  $('v-phase').innerHTML=`<div class="wrap"><div class="stick"><h2 class="vt">Phase</h2><p class="sub" style="margin-bottom:8px">Ablaufschema Hochwasser · Bach wählen, Kriterienbox antippen</p>
-  <div class="chips">${D.schemas.map(x=>{const k=lv(x.name);return`<button class="chip${x.name===s.name?' cur':''}" data-b="${esc(x.name)}"><i class="dot" style="${k?`background:${COL[PH[k-1]]}`:''}"></i>${esc(x.name)}${k?' · '+PH[k-1]:''}</button>`}).join('')}</div></div>`+
+  const s=D.schemas.find(x=>x.name===bach);
+  if(!s){
+    $('v-phase').innerHTML=`<div class="wrap"><h2 class="vt">Phase</h2><p class="sub">Ablaufschema Hochwasser · Bach antippen</p><div class="blist">${D.schemas.map(x=>{const a=act(x.name),k=lv(x.name);
+      return`<button class="brow" data-b="${esc(x.name)}" style="${k?`--c:${COL[PH[k-1]]}`:''}">${dots(x.name)}<span class="bn">${esc(x.name)}</span><span class="bp">${a.length?a.join(' + '):'keine Phase'}</span><span class="go">›</span></button>`}).join('')}</div></div>`;
+    return;
+  }
+  const k0=lv(s.name);
+  $('v-phase').innerHTML=`<div class="wrap"><div class="dh" style="--c:${k0?COL[PH[k0-1]]:'var(--line)'}"><button class="bk" id="phBack" aria-label="Zurück zur Übersicht">←</button>${dots(s.name)}
+    <div><h2>${esc(s.name)}</h2><p>${act(s.name).length?'Ausgelöst: '+act(s.name).join(' + '):'Keine Phase ausgelöst'} · Kriterienbox antippen</p></div></div>`+
   PH.filter(ph=>s.phasen[ph]).map(ph=>{
-    const i=PH.indexOf(ph),d=s.phasen[ph],on=l>=i+1;
-    return`<section class="ph${on?'':' off'}" style="--c:${COL[ph]}">
-      <button class="crit ${ph}" data-i="${i}" aria-pressed="${on}"><span class="box">${on?'✓':''}</span>
-        <span class="lab">${on?'Phase '+ph+' ausgelöst':'Kriterien Phase '+ph}</span>
+    const i=PH.indexOf(ph),d=s.phasen[ph],onP=on(s.name,ph);
+    return`<section class="ph${onP?'':' off'}" style="--c:${COL[ph]}">
+      <button class="crit ${ph}" data-i="${i}" aria-pressed="${onP}"><span class="box">${onP?'✓':''}</span>
+        <span class="lab">${onP?'Phase '+ph+' ausgelöst':'Kriterien Phase '+ph}</span>
         <ul>${d.krit.map(k=>`<li>${esc(k)}</li>`).join('')}</ul></button>
       <div class="tasks">${taskRows(d.auftraege,s.name,ph)}</div>
       ${d.hinw.length?`<div class="hints"><h3>Organisatorische Hinweise</h3>${d.hinw.map((h,j)=>{const k=`${s.name}|${ph}|${j}`;return`<label><input type="checkbox" data-h="${esc(k)}"${st.hint[k]?' checked':''}>${esc(h)}</label>`}).join('')}</div>`:''}
@@ -429,9 +460,14 @@ function drawMass(){
   let html='';
   for(const s of D.schemas)for(const ph of PH){
     const d=s.phasen[ph];if(!d||!d.auftraege.length||!phOn(s.name,ph))continue;
-    html+=`<div class="grp"><i class="bar" style="background:${COL[ph]}"></i>${esc(s.name)} · ${ph}</div><div class="tasks" style="--c:${COL[ph]}">${taskRows(d.auftraege,s.name,ph)}</div>`;
+    html+=`<section class="gsec"><div class="grp"><i class="bar" style="background:${COL[ph]}"></i>${esc(s.name)} · ${ph}</div><div class="tasks" style="--c:${COL[ph]}">${taskRows(d.auftraege,s.name,ph)}</div></section>`;
   }
+  const keep=$('v-mass').querySelector('.gsec')?$('v-mass').scrollTop:null;
   $('v-mass').innerHTML=`<div class="wrap"><h2 class="vt">Massnahme</h2><p class="sub">${anyLevel()&&!st.all?'Aufträge der ausgelösten Phasen':'Alle Aufträge'} · antippen öffnet den Auftrag</p>${html||'<p class="sub">Keine Aufträge.</p>'}</div>`;
+  const v=$('v-mass');
+  if(anchor){const a=anchor;anchor=null;const row=[...v.querySelectorAll('.task')].find(t=>t.dataset.n===a.n&&(!a.b||t.dataset.b===a.b)&&(!a.ph||t.dataset.ph===a.ph))||[...v.querySelectorAll('.task')].find(t=>t.dataset.n===a.n);
+    if(row){const g=row.closest('.gsec').querySelector('.grp');v.scrollTop=0;const want=row.getBoundingClientRect().top-v.getBoundingClientRect().top-g.offsetHeight-parseFloat(getComputedStyle(v).paddingTop)+1,mx=v.scrollHeight-v.clientHeight;if(want>mx){const sp=document.createElement('div');sp.style.height=(want-mx)+'px';v.querySelector('.wrap').appendChild(sp)}v.scrollTop=want;row.classList.add('hl');setTimeout(()=>row.classList.remove('hl'),900)}}
+  else v.scrollTop=keep!=null?keep:massPos.list;
 }
 // Auftrag im Ablaufschema suchen (für Titel, Phase, Bach)
 function findTask(n){
@@ -466,22 +502,22 @@ function drawDetail(){
   ${massL.length?(sm?`<section class="blk"><h3>Massnahme</h3>${massL.map(([key,t])=>`<p style="margin:0 0 6px">${key?`<b>${esc(key)}.</b> `:''}${esc(t)}</p>`).join('')}</section>`
     :`<section class="blk chk"><h3>Massnahmen</h3>${massL.map(([key,t],i)=>`<label><input type="checkbox" data-c="${i}"${ck(i)?' checked':''}><span>${key?`<span class="k">${esc(key)}.</span>`:''}${esc(t)}</span></label>`).join('')}</section>`):''}
   ${k&&k.plan?`<section class="blk"><h3>Karte</h3><button class="planb" id="plan" aria-label="Situationsplan vergrössern"><img id="planImg" alt="Situationsplan Auftrag ${esc(n)}"></button><p class="note">Antippen zum Vergrössern und Zoomen</p></section>`:''}
-  ${k&&(k.verb||k.ende||k.tel)?`<section class="blk vend">${k.verb?`<div><b>Verbindung</b>${esc(k.verb)}</div>`:''}${k.tel?`<div><b>Telefonliste</b>${esc(k.tel)}</div>`:''}${k.ende?`<div><b>Ende Auftrag</b>${esc(k.ende)}</div>`:''}</section>`:''}
+  ${k&&(k.verb||(k.ende&&endeTxt(k.ende))||k.tel)?`<section class="blk vend">${k.verb?`<div><b>Verbindung</b>${esc(k.verb)}</div>`:''}${k.tel?`<div><b>Telefonliste</b>${esc(k.tel)}</div>`:''}${k.ende&&endeTxt(k.ende)?`<div><b>Ende Auftrag</b>${esc(endeTxt(k.ende))}</div>`:''}</section>`:''}
   ${k&&k.sich&&k.sich.length?`<section class="blk sich"><h3>Sicherheit</h3><ul>${k.sich.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></section>`:''}
   ${bild.length?`<section class="blk"><h3>${bild.length>1?'Bilder':'Bild'}</h3><div class="gal" id="gal">${bild.map(([p,c],i)=>`<figure><img data-img="${esc(p)}" alt="Bild ${i+1}"><figcaption>${esc(c)}</figcaption></figure>`).join('')}</div>
     ${bild.length>1?`<div class="galnav"><button id="prev" aria-label="Vorheriges Bild">‹</button><span id="gc">1 / ${bild.length}</span><button id="next" aria-label="Nächstes Bild">›</button></div>`:''}</section>`:''}
   <div class="acts"><button class="btn${st.done[n]?' on':''}" id="doneBtn" aria-pressed="${!!st.done[n]}">${st.done[n]?'✓ Erledigt':'Als erledigt markieren'}</button>
     ${D.pts.some(x=>x.n===n||x.n===base(n)||base(x.n)===n)?`<button class="btn" id="zoom">Auf Karte zeigen</button>`:''}
-    ${k?`<button class="btn" id="pdfBtn" aria-expanded="${showPdf}">${showPdf?'Original-PDF schliessen':'Original-PDF öffnen'}</button>`:''}</div>
-  ${!k?'<p class="note">Keine Auftragskarte im PDF gefunden.</p>':''}
-  ${k&&showPdf?`<div class="pdfbar"><span class="grow">NFP.pdf ${range}</span><button class="btn" id="zOut" aria-label="Verkleinern">−</button><span>${Math.round(zoom*100)} %</span><button class="btn" id="zIn" aria-label="Vergrössern">+</button></div><div id="pages"><p>PDF wird geladen …</p></div>`:''}
+    ${k&&D.hasPdf&&k.seite?`<button class="btn" id="pdfBtn" aria-expanded="${showPdf}">${showPdf?'Original-PDF schliessen':'Original-PDF öffnen'}</button>`:''}</div>
+  ${!k?'<p class="note">Keine Auftragskarte gefunden.</p>':k.mut?`<p class="note">Auftragskarte, Datum Mutation ${esc(datum(k.mut))}</p>`:''}
+  ${k&&showPdf&&D.hasPdf?`<div class="pdfbar"><span class="grow">NFP.pdf ${range}</span><button class="btn" id="zOut" aria-label="Verkleinern">−</button><span>${Math.round(zoom*100)} %</span><button class="btn" id="zIn" aria-label="Vergrössern">+</button></div><div id="pages"><p>PDF wird geladen …</p></div>`:''}
   </div>`;
   gi=0;
   const miss=im=>{const p=document.createElement('p');p.className='err';p.textContent='Bild nicht verfügbar – bitte Datenpaket neu laden.';im.replaceWith(p)};
   if(k&&k.plan)imgUrl(k.plan).then(u=>{const im=$('planImg');if(!im)return;if(u){im.onerror=()=>miss(im);im.src=u}else miss(im)});
   for(const im of $('v-mass').querySelectorAll('img[data-img]'))imgUrl(im.dataset.img).then(u=>{if(u){im.onerror=()=>miss(im);im.src=u}else miss(im)});
   const g=$('gal');if(g)g.addEventListener('scroll',()=>{gi=Math.round(g.scrollLeft/g.clientWidth);const c=$('gc');if(c)c.textContent=`${gi+1} / ${bild.length}`},{passive:true});
-  if(k&&showPdf)renderPages(k);
+  if(k&&showPdf&&D.hasPdf)renderPages(k);
 }
 async function getDoc(){
   if(doc)return doc;
@@ -516,7 +552,7 @@ function drawEin(){
     ${D?`<dl class="kv"><dt>Gemeinde</dt><dd>${esc(i.gemeinde)}</dd><dt>Stand</dt><dd>${esc(datum(i.stand))}</dd><dt>Erstellt durch</dt><dd>${esc(i.erstellt)}</dd>
       <dt>Ablaufschemas</dt><dd>${D.schemas.length} (${esc(D.schemas.map(s=>s.name).join(', '))})</dd><dt>Auftragskarten</dt><dd>${Object.keys(D.karten).length}</dd>
       <dt>Punkte</dt><dd>${D.pts.length} · Quelle: ${esc(D.ptsSrc||'Datenpaket')}</dd>
-      <dt>Gespeichert</dt><dd>${D.check?`Kacheln ${D.check.tiles[0]}/${D.check.tiles[1]} · Bilder ${D.check.imgs[0]}/${D.check.imgs[1]} · PDF ${D.check.pdf?'✓':'fehlt'}`:'nicht geprüft – Datenpaket neu laden'}</dd>
+      <dt>Gespeichert</dt><dd>${D.check?`Kacheln ${D.check.tiles[0]}/${D.check.tiles[1]} · Bilder ${D.check.imgs[0]}/${D.check.imgs[1]} · PDF ${D.check.pdf==null?'nicht im Paket':D.check.pdf?'✓':'fehlt'}`:'nicht geprüft – Datenpaket neu laden'}</dd>
       <dt>Speicher</dt><dd id="quota">…</dd></dl>${i.hinweis?`<p class="note">${esc(i.hinweis)}</p>`:''}`
       :`<p class="sub" style="margin:0 0 10px">Noch keine Daten auf diesem Gerät.</p>`}
     <div class="acts">
@@ -525,6 +561,7 @@ function drawEin(){
     </div>
     ${busy?`<div class="prog"><i style="width:${Math.round(busy.p*100)}%"></i></div><p class="note">${esc(busy.t)}</p>`:''}
     ${msg&&msg.err?`<p class="err">${esc(msg.err)}</p>`:''}${msg&&msg.ok?`<p class="ok">${esc(msg.ok)}</p>`:''}
+    <p class="note">Ein Datenpaket erstellt man am Computer mit der <a href="umwandeln.html" target="_blank" rel="noopener">Umwandlungsseite</a> aus Excel, Word, Plan und Punkten.</p>
     <p class="note">Die Daten bleiben auf diesem Gerät gespeichert und funktionieren danach ohne Netz.${useMem?' Achtung: Dieser Browser erlaubt keinen dauerhaften Speicher, die Daten gehen beim Schliessen verloren.':''}</p>
     ${D?`<div class="acts"><button class="btn" id="del">Daten löschen</button></div>`:''}
   </div>
@@ -545,27 +582,32 @@ function render(){
   if(view==='ein'){drawEin();showQuota()}
   if(view==='karte')initMap();
 }
-function openTask(n,m,push){if(push&&sel)hist.push(sel);else if(!push)hist=[];sel={n,b:m?m.b:null,ph:m?m.ph:null};showPdf=false;show('mass');$('v-mass').scrollTop=0}
+function openTask(n,m,push){if(push&&sel)hist.push(sel);else if(!push)hist=[];sel={n,b:m?m.b:null,ph:m?m.ph:null};showPdf=false;show('mass');$('v-mass').scrollTop=0;massPos.detail=0}
 
 // ---- Bedienung ----
-document.querySelector('.rail').onclick=e=>{const t=e.target.closest('.tab');if(!t)return;if(t.dataset.v==='mass'){sel=null;hist=[]}show(t.dataset.v)};
+document.querySelector('.rail').onclick=e=>{const t=e.target.closest('.tab');if(!t)return;
+  if(t.dataset.v==='mass'&&view==='mass'&&sel){anchor={...sel};sel=null;hist=[];return render()}
+  if(t.dataset.v==='phase'&&view==='phase'&&bach){bach=null;render();$('v-phase').scrollTop=0;return}
+  const back=t.dataset.v==='mass'&&view!=='mass';show(t.dataset.v);if(back&&sel)$('v-mass').scrollTop=massPos.detail};
+$('v-mass').addEventListener('scroll',()=>{if(view!=='mass')return;const y=$('v-mass').scrollTop;if(sel)massPos.detail=y;else if($('v-mass').querySelector('.gsec'))massPos.list=y},{passive:true});
 document.querySelector('.views').addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)show(g.dataset.go)});
 $('v-phase').onclick=e=>{
   const t=e.target.closest('.task');if(t){openTask(t.dataset.n,{b:t.dataset.b,ph:t.dataset.ph});return}
-  const b=e.target.closest('[data-b]');if(b){bach=b.dataset.b;return render()}
+  if(e.target.closest('#phBack')){bach=null;render();$('v-phase').scrollTop=0;return}
+  const b=e.target.closest('[data-b]');if(b){bach=b.dataset.b;render();$('v-phase').scrollTop=0;return}
   const c=e.target.closest('.crit');
-  if(c){const i=+c.dataset.i,up=lv(bach)<i+1,b=bach;
-    confirmBox(up?`Phase ${PH[i]} für ${b} auslösen?`:`Phase ${PH[i]} für ${b} zurücknehmen?`,up?'Auslösen':'Zurücknehmen',()=>{st.level[b]=up?i+1:i;save();render()})}
+  if(c){const ph=PH[+c.dataset.i],up=!on(bach,ph),b=bach;
+    confirmBox(up?`Phase ${ph} für ${b} auslösen?`:`Phase ${ph} für ${b} zurücknehmen?`,up?'Auslösen':'Zurücknehmen',()=>{const o=st.ph[b]=st.ph[b]||{};up?o[ph]=1:delete o[ph];if(!Object.keys(o).length)delete st.ph[b];save();render()})}
 };
 $('v-phase').onchange=e=>{const k=e.target.dataset.h;if(k){e.target.checked?st.hint[k]=1:delete st.hint[k];save()}};
-$('lage').onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;bach=b.dataset.b;show('phase')};
+$('lage').onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;bach=b.dataset.b;show('phase');$('v-phase').scrollTop=0};
 const goImg=i=>{const g=$('gal');if(!g)return;const n=g.children.length;gi=Math.max(0,Math.min(n-1,i));g.scrollTo({left:gi*g.clientWidth,behavior:'smooth'})};
 $('v-mass').onclick=e=>{
   const t=e.target.closest('.task');if(t){openTask(t.dataset.n,{b:t.dataset.b,ph:t.dataset.ph});return}
   const z=e.target.closest('[data-zus]');if(z){const f=findTask(z.dataset.zus);openTask(z.dataset.zus,f,true);return}
   const id=e.target.closest('button')?.id;
-  if(id==='doneBtn'){const n=sel.n;st.done[n]?delete st.done[n]:st.done[n]=1;save();drawMarkers();const db=$('doneBtn');db.classList.toggle('on',!!st.done[n]);db.textContent=st.done[n]?'✓ Erledigt':'Als erledigt markieren';return}
-  if(id==='back'){if(hist.length){sel=hist.pop();showPdf=false;drawDetail()}else{sel=null;render()}return}
+  if(id==='doneBtn'){const n=sel.n;st.done[n]?delete st.done[n]:st.done[n]=1;save();drawMarkers();const db=$('doneBtn');db.classList.toggle('on',!!st.done[n]);db.textContent=st.done[n]?'✓ Erledigt':'Als erledigt markieren';const hb=document.querySelector('.dh .pt');if(hb)hb.classList.toggle('done',!!st.done[n]);return}
+  if(id==='back'){if(hist.length){sel=hist.pop();showPdf=false;drawDetail();$('v-mass').scrollTop=0}else{anchor={...sel};sel=null;render()}return}
   if(id==='prev')return goImg(gi-1);
   if(id==='next')return goImg(gi+1);
   if(id==='plan'){const im=$('planImg');if(im&&im.src)openViewer(im.src,'Situationsplan');return}
@@ -595,7 +637,8 @@ stage.addEventListener('pointermove',e=>{if(!ptr.has(e.pointerId))return;const p
 const pEnd=e=>{ptr.delete(e.pointerId);if(ptr.size<2)pinch=null};
 stage.addEventListener('pointerup',pEnd);stage.addEventListener('pointercancel',pEnd);
 stage.addEventListener('wheel',e=>{e.preventDefault();const[x,y]=rel(e);vZoom(e.deltaY<0?1.2:1/1.2,x,y)},{passive:false});
-document.addEventListener('gesturestart',e=>{if(!$('big').hidden)e.preventDefault()});
+for(const ev of['gesturestart','gesturechange'])document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
+let lastTouch=0;document.addEventListener('touchend',e=>{const t=Date.now();if(t-lastTouch<300&&!e.target.closest('#map,#bigStage'))e.preventDefault();lastTouch=t},{passive:false});
 $('vIn').onclick=()=>vZoom(1.5,stage.clientWidth/2,stage.clientHeight/2);
 $('vOut').onclick=()=>vZoom(1/1.5,stage.clientWidth/2,stage.clientHeight/2);
 $('vFit').onclick=vFit;
@@ -612,7 +655,7 @@ $('modal').onclick=e=>{if(e.target.id==='modal')closeModal()};
 addEventListener('keydown',e=>{if(e.key==='Escape'){closeModal();closeViewer()}});
 $('v-ein').onclick=e=>{
   const id=e.target.id;
-  if(id==='reset')confirmBox('Alle Phasen zurücknehmen und alle Haken löschen?','Zurücksetzen',()=>{st={level:{},done:{},hint:{},chk:{},all:st.all};save();render()});
+  if(id==='reset')confirmBox('Alle Phasen zurücknehmen und alle Haken löschen?','Zurücksetzen',()=>{st={ph:{},done:{},hint:{},chk:{},all:st.all};save();render()});
   if(id==='del')confirmBox('Alle Daten von diesem Gerät löschen?','Löschen',()=>{DB.clear().then(()=>{D=null;doc=null;freeUrls();if(map){map.remove();map=null;fitted=false}$('title').textContent='Notfallplanung';msg={ok:'Daten gelöscht.'};render()})});
 };
 $('v-ein').onchange=e=>{
@@ -620,6 +663,31 @@ $('v-ein').onchange=e=>{
   if(e.target.type==='file'&&e.target.files.length){const fs=[...e.target.files];e.target.value='';importFiles(fs)}
 };
 let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(view==='mass'&&sel&&showPdf)renderPages(karte(sel.n))},300)});
+
+// ---- GPS (12) ----
+function toast(t){$('toast').textContent=t;clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').textContent=''},4000)}
+function gpsLL(c){const[e,n]=toLV03([c.longitude,c.latitude]),pl=D.plan;return{ll:L.CRS.Simple.pointToLatLng(L.point((e-pl.e0)/pl.res,(pl.n0-n)/pl.res),pl.zmax),r:c.accuracy/pl.res/2**pl.zmax,inside:e>=pl.e0&&e<=pl.e0+pl.w*pl.res&&n<=pl.n0&&n>=pl.n0-pl.h*pl.res}}
+function gpsDraw(center){if(!gps||!map)return;const g=gpsLL(gps);
+  if(!map._me){map._acc=L.circle(g.ll,{radius:g.r,color:'#1565c0',weight:1,fillOpacity:.15,interactive:false}).addTo(map);map._me=L.marker(g.ll,{icon:L.divIcon({className:'',iconSize:[18,18],iconAnchor:[9,9],html:'<div class="me"></div>'}),interactive:false,zIndexOffset:1000}).addTo(map)}
+  else{map._acc.setLatLng(g.ll).setRadius(g.r);map._me.setLatLng(g.ll)}
+  if(center){if(g.inside)map.setView(g.ll,Math.max(map.getZoom(),D.plan.zmax-1));else toast('Dein Standort liegt ausserhalb des Interventionsplans.')}}
+$('gpsBtn').onclick=()=>{
+  if(!D||!map)return;
+  if(gps){gpsDraw(true);return}
+  if(!('geolocation' in navigator)){toast('Dieses Gerät kann den Standort nicht bestimmen.');return}
+  toast('Standort wird gesucht …');let first=true;
+  try{gpsWatch=navigator.geolocation.watchPosition(p=>{gps=p.coords;$('gpsBtn').classList.add('on');gpsDraw(first);if(first){first=false;if($('toast').textContent.startsWith('Standort'))toast('')}},
+    err=>{toast(err.code===1?'Standort nicht erlaubt. Bitte in den Einstellungen des Handys erlauben (geht nur in der installierten App).':'Standort nicht verfügbar.');if(gpsWatch!=null)navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null},
+    {enableHighAccuracy:true,maximumAge:5000,timeout:20000})}catch(e){toast('Standort nicht verfügbar.')}
+};
+// ---- Wischen zwischen Massnahmen desselben Bachs und derselben Phase (13) ----
+function sibling(dir){
+  const f=findTask(sel.n),b=sel.b||f?.b,ph=sel.ph||f?.ph;const s=D.schemas.find(x=>x.name===b);const list=s&&s.phasen[ph]?s.phasen[ph].auftraege:[];
+  const i=list.findIndex(a=>a.nr===sel.n);if(i<0)return null;const a=list[i+dir];return a?{n:a.nr,b,ph}:null}
+let sw0=null;
+$('v-mass').addEventListener('touchstart',e=>{sw0=null;if(!sel||e.touches.length!==1||e.target.closest('.gal,#pages,.zus,input,label'))return;const t=e.touches[0];sw0={x:t.clientX,y:t.clientY,t:Date.now()}},{passive:true});
+$('v-mass').addEventListener('touchend',e=>{if(!sw0||!sel)return;const t=e.changedTouches[0],dx=t.clientX-sw0.x,dy=t.clientY-sw0.y;const ok=Math.abs(dx)>70&&Math.abs(dx)>1.8*Math.abs(dy)&&Date.now()-sw0.t<700;sw0=null;if(!ok)return;
+  const nx=sibling(dx<0?1:-1);if(!nx)return;sel=nx;showPdf=false;drawDetail();const v=$('v-mass');v.scrollTop=0;massPos.detail=0;const w=v.querySelector('.wrap');if(w){w.style.setProperty('--sx',(dx<0?40:-40)+'px');w.classList.add('slide')}},{passive:true});
 
 // ---- Start ----
 try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
