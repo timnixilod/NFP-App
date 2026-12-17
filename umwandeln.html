@@ -234,6 +234,8 @@ const HDR=['Gefahrenquelle / Standort:','Gefahrenprozess:','Ziel des Auftrages:'
 const KEY={'Ziel des Auftrages:':'ziel','Massnahmen:':'mass','Personalbedarf:':'pers','Materialbedarf:':'mat','Sicherheit:':'sich','Verbindungen:':'verb','Zeitverhältnisse:':'zeit','Anweisungen Ende Auftrag:':'ende','Telefonliste:':'tel'};
 const BUL=/^\s*(?:([0-9]{1,2}|[a-z](?:\s*-\s*[a-z])?)[.)]|[−–\-•])\s*/;
 const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const PUNKT=/^\p{Lu}\p{Ll}+\s?s?punkt\s*(?:[0-9K]+\s*[a-z]?|[a-z])(?:\s*-\s*[a-z])?\s*[:,]/u;
+const fixPunkt=t=>t.replace(/^(\p{Lu}\p{Ll}*?s)\s+s?punkt/u,'$1punkt').replace(/^(\p{Lu}\p{Ll}*?)sspunkt/u,'$1spunkt');
 const clean=s=>ws(String(s).replace(/[(\[]\s*QR[ -]?Code\s*[)\]]/gi,'')).replace(/\s+([.,;:])/g,'$1');
 function items(lines){const out=[];
   for(const l of lines){const m=BUL.exec(l);
@@ -253,7 +255,7 @@ function textSections(lines){
     let h=null,rest='';
     for(const x of HDR){const m=new RegExp('^'+reEsc(x.replace(/:$/,''))+'\\s*(:|$)\\s*(.*)$').exec(s);if(m){h=x;rest=m[2].trim();break}}
     if(h){cur=KEY[h]||null;if(cur){sec[cur]=sec[cur]||[];if(rest)sec[cur].push(rest)}continue}
-    if(STOP.test(s)||s.startsWith('Situationsplan')){cur=null;continue}
+    if(STOP.test(s)||PUNKT.test(s)||s.startsWith('Situationsplan')){cur=null;continue}
     if(cur)sec[cur].push(s)}
   const o={zus};const j=(k,sep)=>items(sec[k]||[]).map(x=>x[1]).join(sep);
   o.ziel=j('ziel',' ');o.mass=items(sec.mass||[]);
@@ -295,11 +297,25 @@ async function readDocx(file){
       else if(c.localName==='sdt'||c.localName==='sdtContent')rec(c)}};
     rec(tc);cells.push({lines,el:tc,row:ri,col:ci})};
   let ri=0;
-  const walkBody=el=>{for(const c of el.children){if(c.localName==='tbl'){for(const tr of C(c,'tr')){let ci=0;for(const tc of C(tr,'tc')){const vm=L(tc,'vMerge')[0];if(!(vm&&!A(vm,'val')&&C(tc,'p').every(p=>!ws(paraText(p)))))doCell(tc,ri,ci);ci++}ri++}}
+  const walkBody=el=>{for(const c of el.children){if(c.localName==='tbl'){for(const tr of C(c,'tr')){let ci=0;for(const tc of C(tr,'tc')){const vm=L(tc,'vMerge')[0];if(!(vm&&!A(vm,'val')&&C(tc,'p').every(p=>!ws(paraText(p)))))doCell(tc,ri,ci);const gs=L(tc,'gridSpan')[0];ci+=gs?+A(gs,'val')||1:1}ri++}}
     else if(c.localName==='p'){const t=ws(paraText(c));if(t)cells.push({lines:[t],el:c,row:ri++,col:0})}
     else if(c.localName==='sdt'||c.localName==='sdtContent')walkBody(c)}};
   walkBody(body);
-  const lines=cells.flatMap(c=>c.lines);
+  // Fotos und Bildtexte: Bildtext = Text der Zelle direkt unter dem Foto
+  const drel=relsMap(await rd('word/_rels/document.xml.rels'),'word/');
+  const bigs=c=>{if(c.el.localName!=='tc')return[];const o=[];for(const p of L(c.el,'p'))for(const d of[...L(p,'anchor'),...L(p,'inline')]){const bl=L(d,'blip')[0];const tg=bl?drel[A(bl,'embed')]||'':'';if(!bl||/\.tiff?$/i.test(tg))continue;const e=C(d,'extent')[0];const cx=e?+A(e,'cx'):0,cy=e?+A(e,'cy'):0;if(cx<=1500000)continue;
+      let x=0,y=0;if(d.localName==='anchor'){const ph=C(d,'positionH')[0],pv=C(d,'positionV')[0];const ox=ph&&C(ph,'posOffset')[0],oy=pv&&C(pv,'posOffset')[0];x=ox?+ox.textContent:0;y=oy?+oy.textContent:0}else{y=o.filter(q=>!q.anch).reduce((s_,q)=>s_+q.cy,0)}
+      o.push({cx,cy,x,y,anch:d.localName==='anchor',show:/\.(png|jpe?g|gif|bmp)$/i.test(tg)})}return o};
+  for(const c of cells)c.big=bigs(c);
+  const at=new Map(cells.map(c=>[c.row+'|'+c.col,c]));
+  let planDone=false;const capsAll=[],caps=[],capMiss=[],capCells=new Set();
+  for(const c of cells){if(!c.big.length)continue;
+    if(!planDone&&c.big.some(i=>i.cx>5000000)){planDone=true;continue}
+    const b=at.get((c.row+1)+'|'+c.col);const t=b&&!b.big.length?ws(b.lines.join(' ')):'';const cap=t?clean(fixPunkt(t)):'';
+    if(t)capCells.add(b);
+    for(const p of splitPhotos(c.big)){capsAll.push(cap);if(!t)capMiss.push(capsAll.length)}
+    for(const p of splitPhotos(c.big.filter(i=>i.show)))caps.push(cap)}
+  const lines=cells.filter(c=>!capCells.has(c)).flatMap(c=>c.lines);
   const all=lines.join('\n');
   let nr=null,phase=null,bach='';
   let m=/PHASE\s+(GELB|ORANGE|ROT)\s+Auftrag\s+([A-Za-z0-9]+)/i.exec(all.replace(/\t/g,' '));
@@ -321,7 +337,6 @@ async function readDocx(file){
   const mut=md?`${md[3]}-${md[2].padStart(2,'0')}-${md[1].padStart(2,'0')}`:null;
   const er=/Erstellt\s*durch\s*:?\s*(.*?)(?:Datum|$)/.exec(foot);
   const gm=/Notfallplanung Gemeinde\s+(.+?)\s*(?:Datum|Erstellt|$)/.exec(head+' '+foot);
-  const caps=cells.map(c=>ws(c.lines.join(' '))).filter(t=>/^(Massnahmen?\s+[0-9K][0-9 ]*[a-z]?(?:\s*-\s*[a-z])?\s*:|Beobachtungspunkt\b|Nr\.\s*\d)/.test(t)).map(clean);
   // Rückseite: «Anweisung an die Betriebe / Personen» (fehlt der Kasten, bleibt info leer)
   const info=[];
   const cellText=tc=>C(tc,'p').map(p=>{const t=paraText(p).replace(/\t+/g,' ').replace(/[ \u00a0]+/g,' ').trim();return t&&L(p,'numPr').length&&!/^[-–−•]/.test(t)?'– '+t:t}).filter(Boolean).join('\n');
@@ -335,7 +350,7 @@ async function readDocx(file){
         if(ni<0)name=ws(tcs.slice(0,ai).map(cellText).filter(Boolean).join(' '))}
       else{const ne=tcs.map(cellText).filter(Boolean);if(ne.length<2)continue;name=ws(ne[0]);text=ne.slice(1).join('\n')}
       if(name||text)info.push({name,text})}}
-  return{nr,phase,bach,sec,mut,erstellt:er?ws(er[1]):'',gemeinde:gm?ws(gm[1]):'',caps,info,file,z,cells,dx};
+  return{nr,phase,bach,sec,mut,erstellt:er?ws(er[1]):'',gemeinde:gm?ws(gm[1]):'',caps,capsAll,capMiss,info,file,z,cells,dx};
 }
 
 // ---------- Word-Bilder (nur ohne PDF) ----------
@@ -365,7 +380,10 @@ async function wordImages(w){
       py+=(bef+aft)*635+sz*1.223*12700;
     }
     if(!its.length)continue;
-    const big=its.filter(i=>i.cx>1500000),small=its.filter(i=>i.cx<=1500000);
+    const okImg=i=>/\.(png|jpe?g|gif|bmp)$/i.test(i.path);
+    const cand=its.filter(i=>i.cx>1500000&&okImg(i)).sort((a,b)=>b.cx*b.cy-a.cx*a.cy);
+    const planImg=!plan?cand.find(i=>i.cx>5e6):null;
+    const big=planImg?[planImg]:splitPhotos(cand),small=its.filter(i=>!big.includes(i));
     for(const ph of big){
       const im=await load(ph.path);if(!im)continue;
       const c=ph.cr,W=im.width,H=im.height;const sx=W*(c.l||0)/1e5,sy=H*(c.t||0)/1e5,sw=W-sx-W*(c.r||0)/1e5,sh=H-sy-H*(c.b||0)/1e5;
@@ -424,9 +442,16 @@ class Pdf{
     for(let y=0;y<h;y++){let s=bp+y*S,q=y*w*4;for(let x=0;x<w;x++,s+=4,q+=4){d[q]=hp[s+2];d[q+1]=hp[s+1];d[q+2]=hp[s];d[q+3]=255}}
     P.FPDFBitmap_Destroy(bm);const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').putImageData(id,0,0);return cv}
 }
+function splitPhotos(list){const ph=[];
+  for(const i of [...list].sort((a,b)=>b.cx*b.cy-a.cx*a.cy)){
+    const ov=ph.some(p=>{const w=Math.min(p.x+p.cx,i.x+i.cx)-Math.max(p.x,i.x),h=Math.min(p.y+p.cy,i.y+i.cy)-Math.max(p.y,i.y);return w>0&&h>0&&w*h>.2*i.cx*i.cy});
+    if(!ov)ph.push(i)}
+  return ph.sort((a,b)=>Math.abs(a.y-b.y)>Math.min(a.cy,b.cy)/2?a.y-b.y:a.x-b.x)}
 function clusters(bbs){bbs=bbs.map(b=>b.slice());let ch=true;
   while(ch){ch=false;outer:for(let i=0;i<bbs.length;i++)for(let j=i+1;j<bbs.length;j++){const a=bbs[i],b=bbs[j];
-    if(a[0]<=b[2]+3&&b[0]<=a[2]+3&&a[1]<=b[3]+3&&b[1]<=a[3]+3){bbs[i]=[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])];bbs.splice(j,1);ch=true;break outer}}}
+    const ov=a[0]<b[2]-1&&b[0]<a[2]-1&&a[1]<b[3]-1&&b[1]<a[3]-1;
+    const strip=Math.abs(a[0]-b[0])<3&&Math.abs(a[2]-b[2])<3&&a[1]<=b[3]+3&&b[1]<=a[3]+3;
+    if(ov||strip){bbs[i]=[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])];bbs.splice(j,1);ch=true;break outer}}}
   return bbs.sort((a,b)=>Math.round(a[1]/40)-Math.round(b[1]/40)||a[0]-b[0])}
 function findQR(cv){// sucht QR-Codes: ganzes Bild und die vier Ecken in höherer Auflösung
   const regs=[[0,0,1,1],[0,0,.45,.55],[.55,0,1,.55],[0,.45,.45,1],[.55,.45,1,1]];
@@ -495,7 +520,7 @@ async function check(){
     // Unteraufträge: ein Auftrag kann auf mehrere Word-Dateien verteilt sein (102a mit a–f, 102b mit g–m)
     const lettersOf=w=>{const o=new Set();const add=(a,b)=>{for(let c=a.charCodeAt(0);c<=(b||a).charCodeAt(0);c++)o.add(String.fromCharCode(c))};
       for(const [k] of w.sec.mass){const m=/^([a-z])(?:\s*-\s*([a-z]))?$/.exec(k||'');if(m)add(m[1],m[2])}
-      for(const c of w.caps){const m=/^(?:Beobachtungspunkt|Massnahmen?)\s+(?:\d{3})?([a-z])(?:\s*-\s*([a-z]))?\s*[:,]/.exec(c);if(m)add(m[1],m[2])}
+      for(const c of w.caps){const m=/^(?:\p{L}+punkt|Massnahmen?)\s+(?:\d{3})?([a-z])(?:\s*-\s*([a-z]))?\s*[:,]/u.exec(c);if(m)add(m[1],m[2])}
       return o};
     const lets={};for(const w of words)lets[w.nr]=lettersOf(w);
     const alias={};
@@ -534,6 +559,8 @@ async function check(){
     if(split.length)rows.push({k:'ok',h:`${split.length} Unteraufträge über den Buchstaben ihrer Word-Datei zugeordnet (z. B. ${esc(split.slice(0,3).map(([n,c])=>n+' → Karte '+c).join(', '))}).`,list:split.map(([n,c])=>`${n} → Auftragskarte ${c}`)});
     if(unused.length)rows.push({k:'warn',h:`<b>${unused.length} Auftragskarten</b> kommen in keinem Ablaufschema vor.`,list:unused});
     if(dups.length)rows.push({k:'warn',h:'<b>Doppelte Auftragsnummern</b> in Word-Dateien – die zuletzt gelesene gilt.',list:dups});
+    const capMissL=words.flatMap(w=>w.capMiss.map(i=>`${w.nr}: Foto ${i} von ${w.capsAll.length} (${w.file.name})`));
+    if(capMissL.length)rows.push({k:'warn',h:`<b>${capMissL.length} Fotos ohne Text in der Zelle darunter.</b> Sie erscheinen in der App ohne Bildtext, bei Unteraufträgen fehlen sie dann ganz.`,list:capMissL});
     const withInfo=words.filter(w=>w.info.length);
     if(withInfo.length)rows.push({k:'ok',h:`${withInfo.length} Auftragskarten mit «Information an Betriebe / Personen» (${withInfo.reduce((a,w)=>a+w.info.length,0)} Empfänger).`,list:withInfo.map(w=>`${w.nr}: ${w.info.map(i=>i.name).join(', ')}`)});
     const muts=words.map(w=>w.mut).filter(Boolean).sort();const stand=muts.length?muts[muts.length-1]:null;
@@ -585,7 +612,7 @@ function prog(p,t){$('progBox').classList.remove('hide');$('prog').style.width=M
 function fit(cv,maxW){if(cv.width<=maxW)return cv;const o=document.createElement('canvas');o.width=maxW;o.height=Math.round(cv.height*maxW/cv.width);const g=o.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(cv,0,0,o.width,o.height);return o}
 async function build(){
   if(!R||R.err)return;$('build').disabled=true;$('check').disabled=true;$('dl').classList.add('hide');
-  const zip=new JSZip();const rows2=[];const smeared=[];const t0=Date.now();
+  const zip=new JSZip();const rows2=[];const capMismatch=[];const smeared=[];const t0=Date.now();
   try{
     const karten={};const sname=Object.fromEntries(R.schemas.map(s=>[normKey(s.bach),s.name]));
     // 1) Situationspläne und Fotos
@@ -624,8 +651,9 @@ async function build(){
         if(wi.plan){zip.file(`img/${safe}_plan.jpg`,await toBlob(fit(wi.plan,2000),.62));k.plan=`img/${safe}_plan.jpg`}
         wi.photos.forEach((cv,j)=>shots.push({cv:fit(cv,1200),cap:'',name:`img/${safe}_w_${j+1}.jpg`}));
       }
-      const useWord=w.caps.length===shots.length;
-      for(const [j,s] of shots.entries()){zip.file(s.name,await toBlob(s.cv,.64));k.bilder.push([s.name,useWord?w.caps[j]:(s.cap||'')])}
+      const wc=pm?w.capsAll:w.caps,useWord=wc.length===shots.length;
+      if(!useWord&&shots.length)capMismatch.push(`${w.nr}: ${shots.length} Fotos im ${pm?'PDF':'Word-Export'}, ${wc.length} Bildzellen im Word`);
+      for(const [j,s] of shots.entries()){zip.file(s.name,await toBlob(s.cv,.64));k.bilder.push([s.name,useWord?(wc[j]||s.cap||''):(s.cap||'')])}
       karten[w.nr]=k;
     }
     // 2) Kacheln
@@ -671,6 +699,7 @@ async function build(){
     if(files.pdf)rows2.push({k:'ok',h:`${qrN} QR-Codes aus den Fotos entfernt, Symbole und Pfeile bleiben erhalten.`});
     if(smeared.length){const th=[];for(const s of smeared)th.push(`<figure><img src="${URL.createObjectURL(await toBlob(fit(s.cv,400),.8))}" alt="Foto ${esc(s.nr)}">${esc(s.nr)}</figure>`);
       rows2.push({k:'warn',h:`<b>Bei ${smeared.length} Fotos war der QR-Code ins Foto eingebaut.</b> Die Stelle ist übermalt. Bitte kurz ansehen.`,thumbs:`<div class="thumbs">${th.join('')}</div>`})}
+    if(capMismatch.length)rows2.push({k:'warn',h:`<b>Bei ${capMismatch.length} Karten passt die Zahl der Fotos nicht zum Word.</b> Die Bildtexte sind nicht sicher zuordenbar und wurden, wo möglich, aus dem PDF unter dem Foto gelesen. Bitte in der App prüfen.`,list:capMismatch});
     const capMiss=Object.entries(karten).filter(([n,k])=>k.bilder.some(b=>!b[1])).map(([n])=>n);
     if(capMiss.length)rows2.push({k:'warn',h:`<b>${capMiss.length} Karten mit Fotos ohne Bildtext.</b>`,list:capMiss});
     $('report2').innerHTML=rows2.length?'<div style="margin-top:14px">'+rep(rows2)+'</div>':'';

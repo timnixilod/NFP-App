@@ -509,8 +509,8 @@ function drawDetail(){
   const sm=/^(.*\d)([a-z])$/.exec(n),L=sm&&sm[2],bn=sm&&sm[1];
   const inR=(key,l)=>{const r=/^([a-z])(?:\s*-\s*([a-z]))?$/.exec(key||'');return !!r&&l>=r[1]&&l<=(r[2]||r[1])};
   const capHit=c=>{let num=false;for(const m of String(c).matchAll(/(\d{3})([a-z])(?:\s*-\s*([a-z]))?/g)){num=true;if(m[1]===bn&&L>=m[2]&&L<=(m[3]||m[2]))return true}
-    // Bildtext nur mit Buchstabe, z. B. «Beobachtungspunkt c: Rütigraben»
-    if(!num){const m=/^(?:Beobachtungspunkt|Massnahmen?)\s+([a-z])(?:\s*-\s*([a-z]))?\s*[:,]/.exec(String(c).trim());if(m&&L>=m[1]&&L<=(m[2]||m[1]))return true}
+    // Bildtext nur mit Buchstabe, z. B. «Beobachtungspunkt c: Rütigraben» oder «Überwachungspunkt c: …»
+    if(!num){const m=/^(?:\p{L}+\s?s?punkt|Massnahmen?)\s+([a-z])(?:\s*-\s*([a-z]))?\s*[:,]/u.exec(String(c).trim());if(m&&L>=m[1]&&L<=(m[2]||m[1]))return true}
     return false};
   const massL=k?(sm?k.mass.filter(([key])=>!key||inR(key,L)):k.mass):[];
   const bild=k&&k.bilder?(sm?k.bilder.filter(([,c])=>capHit(c)):k.bilder):[];
