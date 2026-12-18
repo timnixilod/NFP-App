@@ -270,7 +270,8 @@ if(st.level){for(const[b,k]of Object.entries(st.level))for(let i=0;i<k;i++)(st.p
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
 let D=null,map=null,fitted=false,bach=null,massPos={list:0,detail:0},anchor=null,gps=null,gpsWatch=null,toastT=0,sel=null,hist=[],view='ein',doc=null,zoom=1,busy=null,msg=null,renderTok=0,showPdf=false,urls=[],gi=0,mFn=null;
 const KONTAKT={mail:'tim.steffen@be.ch',tel:'+41 31 635 27 65'};
-function confirmBox(text,yes,fn){$('mText').textContent=text;$('mYes').textContent=yes;mFn=fn;$('modal').hidden=false;$('mYes').focus()}
+function alertBox(text){confirmBox(text,'OK',null);$('mNo').style.display='none'}
+function confirmBox(text,yes,fn){$('mNo').style.display='';$('mText').textContent=text;$('mYes').textContent=yes;mFn=fn;$('modal').hidden=false;$('mYes').focus()}
 const closeModal=()=>{$('modal').hidden=true;mFn=null};
 const on=(b,ph)=>!!(st.ph[b]&&st.ph[b][ph]);
 const act=b=>PH.filter(ph=>on(b,ph));
@@ -544,6 +545,20 @@ function drawDetail(){
   const g=$('gal');if(g)g.addEventListener('scroll',()=>{gi=Math.round(g.scrollLeft/g.clientWidth);const c=$('gc');if(c)c.textContent=`${gi+1} / ${bild.length}`},{passive:true});
   if(k&&showPdf&&D.hasPdf)renderPages(k);
 }
+// Checklisten (liegen in der App selbst, offline verfügbar)
+async function openChecklist(file,title){
+  const m=$('clMsg');if(m)m.textContent='Checkliste wird geöffnet …';
+  try{
+    await loadScript(LIB.pdf);await loadScript(LIB.pdfw);pdfjsLib.GlobalWorkerOptions.workerSrc=LIB.pdfw;
+    const r=await fetch(file);if(!r.ok)throw new Error('Datei nicht gefunden');
+    const d=await pdfjsLib.getDocument({data:new Uint8Array(await r.arrayBuffer())}).promise;
+    const cvs=[];for(let i=1;i<=d.numPages;i++){const pg=await d.getPage(i);const vp=pg.getViewport({scale:3});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
+      const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:g,viewport:vp}).promise;cvs.push(c)}
+    const all=document.createElement('canvas');all.width=Math.max(...cvs.map(c=>c.width));all.height=cvs.reduce((h,c)=>h+c.height,0);let y=0;
+    const ag=all.getContext('2d');ag.fillStyle='#fff';ag.fillRect(0,0,all.width,all.height);for(const c of cvs){ag.drawImage(c,0,y);y+=c.height}
+    const b=await new Promise(res=>all.toBlob(res,'image/jpeg',.85));openViewer(URL.createObjectURL(b),title,true);if(m)m.textContent='';
+  }catch(e){if(m)m.textContent='Checkliste kann nicht geöffnet werden: '+e.message}
+}
 async function getDoc(){
   if(doc)return doc;
   await loadScript(LIB.pdf);await loadScript(LIB.pdfw);
@@ -596,6 +611,9 @@ function drawEin(){
   <div class="set"><h3>Lage zurücksetzen</h3>
     <p class="note" style="margin:0 0 10px">Nimmt alle Phasen zurück und löscht alle Haken. Gilt nur für dieses Gerät.</p>
     <button class="btn" id="reset">Lage zurücksetzen</button></div>
+  <div class="set"><h3>Checklisten</h3>
+    <div class="acts" style="margin:0"><button class="btn" data-cl="checkliste-rutschung.pdf">Checkliste Rutschung</button><button class="btn" data-cl="checkliste-sturz.pdf">Checkliste Sturz</button></div>
+    <p class="note" id="clMsg" style="margin:8px 0 0"></p></div>
   <div class="set kontakt"><h3>Kontakt</h3>
     <dl class="kv"><dt>E-Mail</dt><dd><a href="mailto:${KONTAKT.mail}">${KONTAKT.mail}</a></dd><dt>Telefon</dt><dd><a href="tel:${KONTAKT.tel.replace(/\s/g,'')}">${KONTAKT.tel}</a></dd></dl></div></div>`;
 }
@@ -631,7 +649,7 @@ $('v-mass').onclick=e=>{
   const t=e.target.closest('.task');if(t){openTask(t.dataset.n,{b:t.dataset.b,ph:t.dataset.ph});return}
   const z=e.target.closest('[data-zus]');if(z){const f=findTask(z.dataset.zus);openTask(z.dataset.zus,f,true);return}
   const id=e.target.closest('button')?.id;
-  if(id==='doneBtn'){const n=sel.n;st.done[n]?delete st.done[n]:st.done[n]=1;save();drawMarkers();const db=$('doneBtn');db.classList.toggle('on',!!st.done[n]);db.textContent=st.done[n]?'✓ Erledigt':'Als erledigt markieren';const hb=document.querySelector('.dh .pt');if(hb)hb.classList.toggle('done',!!st.done[n]);return}
+  if(id==='doneBtn'){const n=sel.n;st.done[n]?delete st.done[n]:st.done[n]=1;save();drawMarkers();const db=$('doneBtn');db.classList.toggle('on',!!st.done[n]);db.textContent=st.done[n]?'✓ Erledigt':'Als erledigt markieren';const hb=document.querySelector('.dh .pt');if(hb)hb.classList.toggle('done',!!st.done[n]);if(st.done[n])alertBox('Melde dich bei der Einsatzleitung!');return}
   if(id==='back'){if(hist.length){sel=hist.pop();showPdf=false;drawDetail();$('v-mass').scrollTop=0}else{anchor={...sel};sel=null;render()}return}
   if(id==='prev')return goImg(gi-1);
   if(id==='next')return goImg(gi+1);
@@ -682,6 +700,7 @@ $('mYes').onclick=()=>{const f=mFn;closeModal();if(f)f()};
 $('modal').onclick=e=>{if(e.target.id==='modal')closeModal()};
 addEventListener('keydown',e=>{if(e.key==='Escape'){closeModal();closeViewer()}});
 $('v-ein').onclick=e=>{
+  const cl=e.target.closest('[data-cl]');if(cl){openChecklist(cl.dataset.cl,cl.textContent);return}
   const id=e.target.id;
   if(id==='reset')confirmBox('Alle Phasen zurücknehmen und alle Haken löschen?','Zurücksetzen',()=>{st={ph:{},done:{},hint:{},chk:{},all:st.all};save();render()});
   if(id==='del')confirmBox('Alle Daten von diesem Gerät löschen?','Löschen',()=>{DB.clear().then(()=>{D=null;doc=null;freeUrls();if(map){map.remove();map=null;fitted=false}$('title').textContent='Notfallplanung';msg={ok:'Daten gelöscht.'};render()})});

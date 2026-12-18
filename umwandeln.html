@@ -303,11 +303,12 @@ async function readDocx(file){
   walkBody(body);
   // Fotos und Bildtexte: Bildtext = Text der Zelle direkt unter dem Foto
   const drel=relsMap(await rd('word/_rels/document.xml.rels'),'word/');
-  const bigs=c=>{if(c.el.localName!=='tc')return[];const o=[];for(const p of L(c.el,'p'))for(const d of[...L(p,'anchor'),...L(p,'inline')]){const bl=L(d,'blip')[0];const tg=bl?drel[A(bl,'embed')]||'':'';if(!bl||/\.tiff?$/i.test(tg))continue;const e=C(d,'extent')[0];const cx=e?+A(e,'cx'):0,cy=e?+A(e,'cy'):0;if(cx<=1500000)continue;
+  const bigs=c=>{if(c.el.localName!=='tc')return[];const o=[];for(const p of L(c.el,'p'))for(const d of[...L(p,'anchor'),...L(p,'inline')]){const bl=L(d,'blip')[0];const tg=bl?drel[A(bl,'embed')]||'':'';if(!bl||/\.tiff?$/i.test(tg))continue;const e=C(d,'extent')[0];const cx=e?+A(e,'cx'):0,cy=e?+A(e,'cy'):0;if(Math.max(cx,cy)<=1500000)continue;
       let x=0,y=0;if(d.localName==='anchor'){const ph=C(d,'positionH')[0],pv=C(d,'positionV')[0];const ox=ph&&C(ph,'posOffset')[0],oy=pv&&C(pv,'posOffset')[0];x=ox?+ox.textContent:0;y=oy?+oy.textContent:0}else{y=o.filter(q=>!q.anch).reduce((s_,q)=>s_+q.cy,0)}
       o.push({cx,cy,x,y,anch:d.localName==='anchor',show:/\.(png|jpe?g|gif|bmp)$/i.test(tg)})}return o};
   for(const c of cells)c.big=bigs(c);
-  const at=new Map(cells.map(c=>[c.row+'|'+c.col,c]));
+  for(const c of cells){const gs=c.el.localName==='tc'?L(C(c.el,'tcPr')[0]||c.el,'gridSpan')[0]:null;c.span=gs?+A(gs,'val')||1:1}
+  const at={get:k=>{const[r,cl]=k.split('|').map(Number);return cells.find(x=>x.row===r&&x.col<=cl&&cl<x.col+x.span)}};
   let planDone=false;const capsAll=[],caps=[],capMiss=[],capCells=new Set();
   for(const c of cells){if(!c.big.length)continue;
     if(!planDone&&c.big.some(i=>i.cx>5000000)){planDone=true;continue}
@@ -381,7 +382,7 @@ async function wordImages(w){
     }
     if(!its.length)continue;
     const okImg=i=>/\.(png|jpe?g|gif|bmp)$/i.test(i.path);
-    const cand=its.filter(i=>i.cx>1500000&&okImg(i)).sort((a,b)=>b.cx*b.cy-a.cx*a.cy);
+    const cand=its.filter(i=>Math.max(i.cx,i.cy)>1500000&&okImg(i)).sort((a,b)=>b.cx*b.cy-a.cx*a.cy);
     const planImg=!plan?cand.find(i=>i.cx>5e6):null;
     const big=planImg?[planImg]:splitPhotos(cand),small=its.filter(i=>!big.includes(i));
     for(const ph of big){
@@ -625,7 +626,7 @@ async function build(){
         const pdf=R.pdf,P=pdf.P;
         for(let pn=pm.seite;pn<=pm.bis;pn++){
           const pg=P.FPDF_LoadPage(pdf.doc,pn-1);const H=P.FPDF_GetPageHeightF(pg),W=P.FPDF_GetPageWidthF(pg);
-          const imgs=[...new Set(pdf.imageObjs(pg).map(x=>x.top))].map(o=>{const[l,b,r,t]=pdf.bounds(o);return[l,H-t,r,H-b]}).filter(b=>b[2]-b[0]>140&&b[3]-b[1]>40);
+          const imgs=[...new Set(pdf.imageObjs(pg).map(x=>x.top))].map(o=>{const[l,b,r,t]=pdf.bounds(o);return[l,H-t,r,H-b]}).filter(b=>Math.max(b[2]-b[0],b[3]-b[1])>140&&Math.min(b[2]-b[0],b[3]-b[1])>40);
           if(pn===pm.seite){const wide=imgs.filter(b=>b[2]-b[0]>400);
             if(wide.length){const u=[Math.min(...wide.map(b=>b[0])),Math.min(...wide.map(b=>b[1])),Math.max(...wide.map(b=>b[2])),Math.max(...wide.map(b=>b[3]))];
               const cv=fit(pdf.render(pg,4,u),2000);zip.file(`img/${safe}_plan.jpg`,await toBlob(cv,.62));k.plan=`img/${safe}_plan.jpg`}
