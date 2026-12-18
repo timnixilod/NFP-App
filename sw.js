@@ -1,6 +1,6 @@
 // Offline-Speicher für die App selbst (die Daten liegen separat im Gerätespeicher)
-const C='nfp-app-v8';
-const FILES=['./','index.html','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','checkliste-rutschung.pdf','checkliste-sturz.pdf',
+const C='nfp-app-v9';
+const FILES=['./','index.html','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','checkliste-rutschung.pdf','checkliste-sturz.pdf','archivo-latin.woff2','archivo-latin-ext.woff2','umwandeln.html',
  'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
  'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js',
  'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',
